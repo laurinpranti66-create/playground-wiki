@@ -1,0 +1,612 @@
+/* PlayGround Wiki – laeuft komplett im Browser aus data.js (window.WIKI). Gebaut von tools/wiki/build.py. */
+(function () {
+  'use strict';
+  const W = window.WIKI || {};
+  const $ = (s, el) => (el || document).querySelector(s);
+  const main = $('#main');
+  let L = localStorage.getItem('pgwiki-lang') || ((navigator.language || 'de').startsWith('de') ? 'de' : 'en');
+  const en = () => L === 'en';
+  const T = (de, e) => (en() && e != null && e !== '' ? e : de);
+  const N = (o, f) => (o ? T(o[f || 'name'], o[(f || 'name') + '_en']) : '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (n, d) => (n == null ? '' : Number(n).toLocaleString(en() ? 'en-US' : 'de-DE', { maximumFractionDigits: d == null ? 2 : d }));
+  const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
+  const roman = s => ROMAN[s] || String(s);
+
+  // ------------------------------------------------------------------ Daten aufbereiten
+  const items = W.items || {};
+  const vanilla = W.vanilla || {};
+  const rar = W.rarities || {};
+  const recipes = W.recipes || [];
+  const sources = W.sources || [];
+  const recipeOf = {}, usedIn = {}, obtain = {};
+  recipes.forEach(r => {
+    (recipeOf[r.result] = recipeOf[r.result] || []).push(r);
+    r.ingredients.forEach(i => { const l = (usedIn[i.ref] = usedIn[i.ref] || []); if (!l.includes(r)) l.push(r); });
+  });
+  sources.forEach((s, si) => { s._i = si; (s.drops || []).forEach(d => (obtain[d.ref] = obtain[d.ref] || []).push({ s, d })); });
+  const mobs = (W.mobs && W.mobs.bestiary) || [];
+  const bosses = (W.mobs && W.mobs.bosses) || [];
+  const zones = (W.mobs && W.mobs.zones) || [];
+  const guide = W.guide || { categories: [], articles: [], synonyms: {} };
+  const arts = {}; (guide.articles || []).forEach(a => (arts[a.id] = a));
+  // Boss-Namen in Quellen nachtragen (PGItems kennt sie nicht)
+  sources.forEach(s => { if (!s.name) { const b = bosses.find(b => b.id === s.id); if (b) { s.name = b.name; s.name_en = b.name_en; } } });
+
+  const TYPE = {
+    material: ['Funde', 'Materials'], compacted: ['Verdichtet', 'Compacted'], weapon: ['Waffen', 'Weapons'], armor: ['Rüstung', 'Armor'],
+    tool: ['Werkzeuge', 'Tools'], talisman: ['Talismane', 'Talismans'], potion: ['Tränke', 'Potions'], gadget: ['Hilfsmittel', 'Gadgets'],
+    storage: ['Lager', 'Storage'], summon: ['Beschwörungen', 'Summons'], shield: ['Schilde', 'Shields']
+  };
+  const itemType = x => x.kind === 'material' ? 'material' : x.kind === 'compacted' ? 'compacted' : (x.type || 'gadget');
+  const STYPE = {
+    mob: ['Mob', 'Mob'], boss: ['Boss', 'Boss'], ore: ['Erz', 'Ore'], tree: ['Baum', 'Tree'], crop: ['Pflanze', 'Crop'], fishing: ['Angeln', 'Fishing'],
+    chest: ['Truhe', 'Chest'], visitor: ['Besucher', 'Visitor'], pest: ['Schädling', 'Pest'], shop: ['Shop', 'Shop'], reward: ['Belohnung', 'Reward'],
+    world: ['Welt', 'World'], other: ['Sonstiges', 'Other']
+  };
+  const PLUG = {
+    items: ['Vanilla Plus', 'Vanilla Plus'], mobs: ['Kampf', 'Combat'], fishing: ['Angeln', 'Fishing'], hunt: ['Jagd', 'Hunt'], mining: ['Tiefe', 'The Deep'],
+    grove: ['Hain', 'The Grove'], garden: ['Garten', 'Garden'], pets: ['Haustiere', 'Pets'], enchants: ['Verzauberungen', 'Enchanting'], dungeons: ['Dungeons', 'Dungeons']
+  };
+  const MISC = {
+    'book:ultra': { name: 'Ultra-Buch (zufällig)', name_en: 'Ultra Book (random)', icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, glint: true },
+    money: { name: 'Geld', name_en: 'Money', icon: (vanilla['vanilla:GOLD_NUGGET'] || {}).icon }
+  };
+
+  const OTHER = {
+    dungeon_essence: ['Dungeon-Essenz', 'Dungeon essence', 'GLOWSTONE_DUST', '#/s/dungeons'], kernstaub: ['Kernstaub', 'Core dust', 'GLOWSTONE_DUST', '#/s/mining'],
+    waldessenz: ['Waldessenz', 'Forest essence', 'BONE_MEAL', '#/s/grove'], hunt_marks: ['Jagd-Marken', 'Hunt marks', 'NAME_TAG', '#/s/hunt'], xp_levels: ['XP-Level', 'XP levels', 'EXPERIENCE_BOTTLE', '#/s/enchants'],
+    garden_fertilizer: ['Dünger', 'Fertilizer', 'BONE_MEAL', '#/s/garden'], garden_compost: ['Kompost', 'Compost', 'BONE_MEAL', '#/s/garden'], pest_bait: ['Schädlings-Köder', 'Pest bait', 'TRIPWIRE_HOOK', '#/s/garden'],
+    visitor_bell: ['Besucher-Glocke', 'Visitor bell', 'BELL', '#/s/garden']
+  };
+  function ref(r) {
+    if (!r) return { name: '?', href: '#/' };
+    const x = items[r];
+    if (x) return { name: N(x), icon: x.icon, href: '#/i/' + encodeURIComponent(r), color: (rar[x.rarity] || {}).color, glint: x.glint, ref: r };
+    const v = vanilla[r];
+    if (v) return { name: N(v), icon: v.icon, href: '#/i/' + encodeURIComponent(r), ref: r };
+    if (MISC[r]) return { name: N(MISC[r]), icon: MISC[r].icon, glint: MISC[r].glint, href: '#/i/' + encodeURIComponent(r), ref: r };
+    const [ns, id] = r.split(':');
+    if (ns === 'pet') { const p = petById(id); if (p) return { name: N(p), icon: p.img, href: (W.pets.pets || []).includes(p) ? '#/pet/' + p.id : '#/s/pets', ref: r }; }
+    if (ns === 'ultra') { const u = ultraById(id); if (u) return { name: N(u), icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, glint: true, href: '#/s/enchants', ref: r }; }
+    if (ns === 'other') {
+      if (id.startsWith('trophy_') && W.fishing) { const f = (W.fishing.trophy_fish || []).find(f => f.id === id.slice(7)); if (f) return { name: T('Trophäe: ', 'Trophy: ') + N(f), icon: f.img, href: '#/s/fishing', ref: r }; }
+      const o = OTHER[id]; if (o) return { name: T(o[0], o[1]), icon: (vanilla['vanilla:' + o[2]] || {}).icon, href: o[3] || '#/', ref: r };
+    }
+    if (r === 'money') return { name: T('Geld', 'Money'), icon: (vanilla['vanilla:GOLD_NUGGET'] || {}).icon, href: '#/', ref: r };
+    if (ns === 'xp') return { name: T('Erfahrung', 'XP') + (id ? ' (' + id + ')' : ''), icon: (vanilla['vanilla:EXPERIENCE_BOTTLE'] || {}).icon, href: '#/', ref: r };
+    if (ns === 'vanilla') return { name: id.replace(/_/g, ' ').toLowerCase(), href: '#/i/' + encodeURIComponent(r), ref: r };
+    return { name: (id || r).replace(/_/g, ' '), href: '#/i/' + encodeURIComponent(r), ref: r };
+  }
+  function petList() { const p = W.pets || {}; return (p.pets || []).concat(p.vanilla_pets || []); }
+  function petById(id) { return petList().find(p => p.ref === 'pet:' + id) || petList().find(p => p.id === id); }
+  function ultraList() { const e = W.enchants || {}; return e.ultras || []; }
+  function ultraById(id) { return ultraList().find(u => u.id === id); }
+
+  function img(src, cls, alt) { return src ? `<img class="px ${cls || ''}" src="${src}" alt="${esc(alt || '')}" loading="lazy">` : `<span class="noimg">?</span>`; }
+  function slot(r, amount) {
+    const x = ref(r);
+    return `<span class="slot${x.glint ? ' glint' : ''}" data-ref="${esc(r)}">${img(x.icon)}${amount > 1 ? `<span class="amt">${amount}</span>` : ''}</span>`;
+  }
+  function link(r, amount) {
+    const x = ref(r);
+    return `<a class="ing" href="${x.href}" data-ref="${esc(r)}">${slot(r, amount)}<span style="${x.color ? 'color:' + x.color : ''}">${esc(x.name)}</span></a>`;
+  }
+  function inlineRef(r) {
+    const x = ref(r);
+    return `<a class="ic" href="${x.href}" data-ref="${esc(r)}"><span class="${x.glint ? 'glint' : ''}">${img(x.icon)}</span><span style="${x.color ? 'color:' + x.color : ''}">${esc(x.name)}</span></a>`;
+  }
+  function rarityBadge(id) { const r = rar[id]; return r ? `<span class="badge" style="color:${r.color}">${esc(N(r)).toUpperCase()}</span>` : ''; }
+
+  // MiniMessage-artige Text-Stuecke -> HTML
+  function segs(list) {
+    if (!list) return '';
+    return list.map(s => {
+      let t = s.t || '';
+      if (s.f && s.f !== 'minecraft:default' && s.f !== 'minecraft:uniform') return '';   // Pack-Symbole (eigener Font) gibt es im Browser nicht
+      t = t.replace(/[-]/g, '');
+      if (!t) return '';
+      let st = '';
+      if (s.c) st += 'color:' + s.c + ';';
+      if (s.b) st += 'font-weight:700;';
+      if (s.i) st += 'font-style:italic;';
+      if (s.s) st += 'text-decoration:line-through;';
+      if (s.u) st += 'text-decoration:underline;';
+      return `<span style="${st}">${esc(t)}</span>`;
+    }).join('');
+  }
+  function tooltip(x) {
+    if (!x || !x.tt) return '';
+    const name = en() && x.tt.name_en ? x.tt.name_en : x.tt.name;
+    const lore = en() && x.tt.lore_en && x.tt.lore_en.length ? x.tt.lore_en : (x.tt.lore || []);
+    const rc = (rar[x.rarity] || {}).color || '#aaaaaa';
+    return `<div class="mctip tsh" style="--rc:${rc}"><span class="c1 a"></span><span class="c1 b"></span><div class="nm">${segs(name) || esc(N(x))}</div>${lore.map(l => `<div class="ln">${segs(l) || '&nbsp;'}</div>`).join('')}</div>`;
+  }
+
+  function chance(d) {
+    if (d.pct == null) return '<span class="dim">–</span>';
+    const p = d.pct;
+    const one = p > 0 && p < 50 ? Math.round(100 / p) : null;
+    return `<span class="pct">${num(p, p < 1 ? 3 : 2)} %${one && one > 1 ? `<small>(1 ${T('zu', 'in')} ${num(one, 0)})</small>` : ''}</span>`;
+  }
+  function amount(d) {
+    if (d.min == null) return '';
+    return d.min === d.max ? num(d.min) + '×' : num(d.min) + '–' + num(d.max) + '×';
+  }
+
+  // ------------------------------------------------------------------ Navigation
+  function countType(t) { return Object.values(items).filter(x => itemType(x) === t).length; }
+  function sideIcon(r) { const x = items[r] || vanilla[r]; return x ? img(x.icon) : ''; }
+  function firstIcon(t) { const x = Object.values(items).find(x => itemType(x) === t && x.icon); return x ? img(x.icon) : ''; }
+  function nav() {
+    const sys = [['mining', 'vanilla:DIAMOND_PICKAXE'], ['grove', 'vanilla:OAK_LOG'], ['garden', 'vanilla:WHEAT'], ['fishing', 'vanilla:FISHING_ROD'],
+      ['hunt', 'vanilla:BOW'], ['dungeons', 'vanilla:WITHER_SKELETON_SKULL'], ['pets', 'vanilla:BONE'], ['enchants', 'vanilla:ENCHANTED_BOOK']].filter(([k]) => W[k]);
+    let h = `<a href="#/">${img((vanilla['vanilla:GRASS_BLOCK'] || {}).icon)}${T('Startseite', 'Home')}</a>`;
+    h += `<div class="grp">Items</div>`;
+    h += `<a href="#/items/all">${firstIcon('weapon')}${T('Alle Items', 'All items')}<span class="n">${Object.keys(items).length}</span></a>`;
+    Object.keys(TYPE).forEach(t => { const n = countType(t); if (n) h += `<a href="#/items/${t}">${firstIcon(t)}${T(...TYPE[t])}<span class="n">${n}</span></a>`; });
+    h += `<a href="#/sets">${firstIcon('armor')}${T('Rüstungs-Sets', 'Armor sets')}</a>`;
+    h += `<div class="grp">${T('Welt', 'World')}</div>`;
+    sys.forEach(([k, icon]) => { h += `<a href="#/s/${k}">${sideIcon(icon)}${T(...PLUG[k])}</a>`; });
+    h += `<a href="#/zones">${sideIcon('vanilla:IRON_SWORD')}${T('Kampf-Gebiete', 'Combat zones')}</a>`;
+    h += `<div class="grp">${T('Gegner', 'Enemies')}</div>`;
+    h += `<a href="#/mobs">${sideIcon('vanilla:ZOMBIE_HEAD')}${T('Bestiarium', 'Bestiary')}<span class="n">${mobs.length}</span></a>`;
+    h += `<a href="#/bosses">${sideIcon('vanilla:WITHER_SKELETON_SKULL')}${T('Bosse', 'Bosses')}<span class="n">${bosses.length}</span></a>`;
+    h += `<div class="grp">Guides</div>`;
+    (guide.categories || []).forEach(c => { h += `<a href="#/g/${c.id}">${img(c.img)}${esc(N(c, 'title'))}</a>`; });
+    $('#side').innerHTML = h;
+    markNav();
+  }
+  function markNav() {
+    const h = location.hash || '#/';
+    document.querySelectorAll('#side a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === h));
+  }
+
+  // ------------------------------------------------------------------ Seiten
+  const routes = [];
+  const route = (re, fn) => routes.push([re, fn]);
+  function render() {
+    const h = decodeURIComponent((location.hash || '#/').slice(1));
+    for (const [re, fn] of routes) { const m = h.match(re); if (m) { main.innerHTML = fn(...m.slice(1)) + foot(); window.scrollTo(0, 0); after(); markNav(); $('#side').classList.remove('open'); return; } }
+    main.innerHTML = `<div class="empty">${T('Seite nicht gefunden.', 'Page not found.')} <a href="#/">${T('Zur Startseite', 'Home')}</a></div>`;
+  }
+  function foot() {
+    const d = W.generated ? new Date(W.generated) : null;
+    return `<div class="foot">${T('Daten direkt aus dem Spiel exportiert', 'Data exported straight from the game')}${d ? ' · ' + d.toLocaleDateString(en() ? 'en-GB' : 'de-DE') : ''} · PlayGround Vanilla Plus</div>`;
+  }
+  function after() { document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy)); }
+  function copy(t) {
+    navigator.clipboard && navigator.clipboard.writeText(t);
+    const d = document.createElement('div'); d.className = 'toast'; d.textContent = T('Kopiert: ', 'Copied: ') + t; document.body.appendChild(d); setTimeout(() => d.remove(), 1400);
+  }
+
+  // Start
+  route(/^\/?$/, () => {
+    const nItems = Object.keys(items).length;
+    const tiles = [];
+    Object.keys(TYPE).forEach(t => { const n = countType(t); if (n) tiles.push([`#/items/${t}`, firstIcon(t), T(...TYPE[t]), n + ' ' + T('Einträge', 'entries')]); });
+    const sys = ['mining', 'grove', 'garden', 'fishing', 'hunt', 'dungeons', 'pets', 'enchants'].filter(k => W[k]);
+    return `<div class="hero"><h1><span class="b1">Play</span><span class="b2">Ground</span> Wiki</h1>
+      <p>${T('Alles zu Vanilla Plus an einem Ort: jedes Item mit Rezept und Herkunft, alle Drops mit echten Chancen, Mobs, Bosse, Gebiete und Guides. Die Daten kommen direkt aus dem Spiel.',
+        'Everything about Vanilla Plus in one place: every item with its recipe and source, all drops with real chances, mobs, bosses, areas and guides. The data comes straight from the game.')}</p>
+      <div class="stats"><div class="stat"><b>${nItems}</b><span>Items</span></div><div class="stat"><b>${recipes.length}</b><span>${T('Rezepte', 'Recipes')}</span></div>
+      <div class="stat"><b>${sources.length}</b><span>${T('Drop-Quellen', 'Drop sources')}</span></div><div class="stat"><b>${mobs.length + bosses.length}</b><span>${T('Mobs & Bosse', 'Mobs & bosses')}</span></div>
+      <div class="stat"><b>${(guide.articles || []).length}</b><span>Guides</span></div></div></div>
+      <h2>Items</h2><div class="tiles">${tiles.map(t => `<a class="tile" href="${t[0]}">${t[1]}<div><b>${t[2]}</b><span>${t[3]}</span></div></a>`).join('')}</div>
+      <h2>${T('Welt', 'World')}</h2><div class="tiles">${sys.map(k => `<a class="tile" href="#/s/${k}">${sysIcon(k)}<div><b>${T(...PLUG[k])}</b><span>${sysSub(k)}</span></div></a>`).join('')}
+        <a class="tile" href="#/mobs">${sideIcon('vanilla:ZOMBIE_HEAD')}<div><b>${T('Bestiarium', 'Bestiary')}</b><span>${mobs.length} Mobs</span></div></a>
+        <a class="tile" href="#/bosses">${sideIcon('vanilla:WITHER_SKELETON_SKULL')}<div><b>${T('Bosse', 'Bosses')}</b><span>${bosses.length} ${T('Bosse', 'bosses')}</span></div></a></div>
+      <h2>Guides</h2><div class="tiles">${(guide.categories || []).map(c => `<a class="tile" href="#/g/${c.id}">${img(c.img)}<div><b>${esc(N(c, 'title'))}</b><span>${esc(N(c, 'desc') || '')}</span></div></a>`).join('')}</div>`;
+  });
+  function sysIcon(k) { return sideIcon({ mining: 'vanilla:DIAMOND_PICKAXE', grove: 'vanilla:OAK_LOG', garden: 'vanilla:WHEAT', fishing: 'vanilla:FISHING_ROD', hunt: 'vanilla:BOW', dungeons: 'vanilla:WITHER_SKELETON_SKULL', pets: 'vanilla:BONE', enchants: 'vanilla:ENCHANTED_BOOK' }[k]); }
+  function sysSub(k) { const n = sources.filter(s => s.plugin === k).length; return n ? n + ' ' + T('Drop-Quellen', 'drop sources') : ''; }
+
+  // Item-Listen
+  const SORTS = { stage: x => (x.stage || 0) * 10 + rarIdx(x.rarity), name: x => N(x).toLowerCase(), rarity: x => rarIdx(x.rarity) * 100 + (x.stage || 0) };
+  function rarIdx(r) { return Object.keys(rar).indexOf(r); }
+  let listState = { rarity: '', sort: 'stage', sub: '' };
+  route(/^\/items\/(\w+)$/, cat => {
+    let l = Object.values(items).filter(x => cat === 'all' || itemType(x) === cat);
+    const subs = {};
+    l.forEach(x => { const s = subKey(x, cat); if (s) subs[s] = (subs[s] || 0) + 1; });
+    if (listState.cat !== cat) listState = { rarity: '', sort: cat === 'material' ? 'rarity' : 'stage', sub: '', cat };
+    if (listState.rarity) l = l.filter(x => x.rarity === listState.rarity);
+    if (listState.sub) l = l.filter(x => subKey(x, cat) === listState.sub);
+    const key = SORTS[listState.sort];
+    l.sort((a, b) => { const ka = key(a), kb = key(b); return ka < kb ? -1 : ka > kb ? 1 : N(a).localeCompare(N(b)); });
+    const rars = [...new Set(Object.values(items).filter(x => cat === 'all' || itemType(x) === cat).map(x => x.rarity))].filter(Boolean).sort((a, b) => rarIdx(a) - rarIdx(b));
+    const title = cat === 'all' ? T('Alle Items', 'All items') : T(...TYPE[cat]);
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › Items</div><h1>${title} <small class="mut">(${l.length})</small></h1>
+      <div class="toolbar">
+        <span class="chip ${!listState.rarity ? 'on' : ''}" data-f="rarity" data-v="">${T('Alle', 'All')}</span>
+        ${rars.map(r => `<span class="chip ${listState.rarity === r ? 'on' : ''}" data-f="rarity" data-v="${r}" style="color:${rar[r].color}">${esc(N(rar[r]))}</span>`).join('')}
+        <span style="flex:1"></span>
+        <select data-f="sort"><option value="stage">${T('Nach Stufe', 'By stage')}</option><option value="rarity">${T('Nach Seltenheit', 'By rarity')}</option><option value="name">${T('Nach Name', 'By name')}</option></select>
+      </div>
+      ${Object.keys(subs).length > 1 ? `<div class="toolbar"><span class="chip ${!listState.sub ? 'on' : ''}" data-f="sub" data-v="">${T('Alle', 'All')}</span>${Object.keys(subs).sort().map(s => `<span class="chip ${listState.sub === s ? 'on' : ''}" data-f="sub" data-v="${esc(s)}">${esc(subLabel(s))} <span class="dim">${subs[s]}</span></span>`).join('')}</div>` : ''}
+      <div class="grid">${l.map(card).join('') || `<div class="empty">${T('Keine Einträge.', 'No entries.')}</div>`}</div>`;
+  });
+  const SUBL = { melee: ['Nahkampf', 'Melee'], longbow: ['Langbogen', 'Longbow'], shortbow: ['Kurzbogen', 'Shortbow'], mage: ['Magier-Stab', 'Mage staff'], healer: ['Heiler-Stab', 'Healer staff'],
+    tank: ['Tank', 'Tank'], shield: ['Schild', 'Shield'], garden: ['Garten', 'Garden'], deep: ['Tiefe', 'The Deep'], grove: ['Hain', 'The Grove'], fish: ['Angeln', 'Fishing'], combat: ['Kampf', 'Combat'],
+    helmet: ['Helme', 'Helmets'], chest: ['Brustpanzer', 'Chestplates'], legs: ['Hosen', 'Leggings'], boots: ['Stiefel', 'Boots'] };
+  function subKey(x, cat) {
+    if (cat === 'weapon') return x.weapon_kind || '';
+    if (cat === 'compacted') return x.pillar || '';
+    if (cat === 'material') return x.skill || '';
+    if (cat === 'armor') { const m = (x.id.match(/_(helmet|chest|legs|boots)$/) || [])[1]; return m || ''; }
+    return '';
+  }
+  function subLabel(s) { return SUBL[s] ? T(...SUBL[s]) : s; }
+  function card(x) {
+    const r = rar[x.rarity] || {};
+    const sub = [x.stage ? T('Stufe ', 'Tier ') + roman(x.stage) : '', N(r)].filter(Boolean).join(' · ');
+    return `<a class="card" href="#/i/${encodeURIComponent(x.id)}" data-ref="${esc(x.id)}"><span class="${x.glint ? 'glint' : ''}">${img(x.icon)}</span><span class="t"><b style="color:${r.color || 'inherit'}">${esc(N(x))}</b><span>${esc(sub)}</span></span></a>`;
+  }
+  main.addEventListener('click', e => {
+    const m = e.target.closest('[data-more]'); if (m) { const t = m.closest('table'); t.classList.remove('lim'); m.closest('tr').remove(); return; }
+    const c = e.target.closest('[data-f]'); if (!c || c.tagName === 'SELECT') return;
+    listState[c.dataset.f] = c.dataset.v; render();
+  });
+  main.addEventListener('change', e => { const c = e.target.closest('select[data-f]'); if (c) { listState[c.dataset.f] = c.value; render(); } });
+
+  // Item-Seite
+  route(/^\/i\/(.+)$/, id => {
+    const x = items[id];
+    const v = vanilla[id] || MISC[id];
+    if (!x && !v && !obtain[id] && !usedIn[id]) return `<div class="empty">${T('Item nicht gefunden: ', 'Item not found: ')}${esc(id)}</div>`;
+    const r = x ? rar[x.rarity] || {} : {};
+    const name = x ? N(x) : v ? N(v) : ref(id).name;
+    const icon = x ? x.icon : v ? v.icon : null;
+    const type = x ? itemType(x) : null;
+    let h = `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › ${type ? `<a href="#/items/${type}">${T(...TYPE[type])}</a>` : 'Vanilla'}</div>`;
+    h += `<div class="head"><div class="big${(x && x.glint) || (v && v.glint) ? ' glint' : ''}">${img(icon)}</div><div><h1 style="color:${r.color || 'inherit'}">${esc(name)}</h1><div class="badges">${x ? rarityBadge(x.rarity) : '<span class="badge g">VANILLA</span>'}
+      ${x && x.stage ? `<span class="badge g">${T('STUFE', 'TIER')} ${roman(x.stage)}</span>` : ''}${type ? `<span class="badge g">${esc(T(...TYPE[type]).toUpperCase())}</span>` : ''}
+      ${x && x.dungeon_floor ? `<span class="badge" style="color:#c084fc">DUNGEON</span>` : ''}${x && x.signature ? `<span class="badge" style="color:#55ffff">SIGNATUR</span>` : ''}</div></div></div>`;
+    h += `<div class="cols"><div>${x ? tooltip(x) : ''}${infobox(x, id)}</div><div>`;
+    // Herkunft
+    const ob = obtain[id] || [];
+    const rec = recipeOf[id] || [];
+    h += `<h2 style="margin-top:0">${T('So bekommst du es', 'How to obtain')}</h2>`;
+    if (x && x.where) h += `<p class="mut" style="margin-top:0">${esc(N(x, 'where'))}${x.chance && x.chance !== x.where ? ` · <span class="dim">${esc(N(x, 'chance'))}</span>` : ''}</p>`;
+    if (ob.length) h += obtainTable(ob);
+    if (rec.length) h += rec.map(recipeBox).join('');
+    if (x && x.dungeon_floor) h += `<p class="mut">${T('Nur als Dungeon-Beute ab Etage ', 'Dungeon loot only, from floor ')}${x.dungeon_floor} (${T('Abschluss-Truhe', 'completion chest')}).</p>`;
+    if (!ob.length && !rec.length && !(x && (x.where || x.dungeon_floor))) h += `<div class="empty">${T('Keine eigene Herkunft – normales Minecraft.', 'No special source – regular Minecraft.')}</div>`;
+    // Set
+    if (x && x.set) h += setBlock(x.set, id);
+    // Verdichtung
+    if (x && x.kind === 'compacted') {
+      const chain = [];
+      let c = x; while (c && c.from) { chain.unshift(c.from); c = items[c.from]; }
+      h += `<h2>${T('Verdichtung', 'Compaction')}</h2><p class="mut">1× ${esc(N(x))} = ${num(x.raw_total, 0)}× ${esc(ref(chain[0] || x.from).name)}</p>`;
+    }
+    const childs = Object.values(items).filter(c => c.from === id);
+    if (childs.length) h += `<h2>${T('Verdichtet zu', 'Compacts into')}</h2><div class="grid">${childs.map(card).join('')}</div>`;
+    // Verwendung
+    const uses = usedIn[id] || [];
+    if (uses.length) {
+      h += `<h2>${T('Wird verwendet in', 'Used in')} <small class="mut">(${uses.length})</small></h2><div class="grid">${uses.map(u => {
+        const rr = ref(u.result); const it = items[u.result] || {};
+        const amt = (u.ingredients.find(i => i.ref === id) || {}).amount;
+        return `<a class="card" href="${rr.href}" data-ref="${esc(u.result)}"><span class="${rr.glint ? 'glint' : ''}">${img(rr.icon)}</span><span class="t"><b style="color:${rr.color || 'inherit'}">${esc(rr.name)}</b><span>${amt}× · ${u.station === 'compact' ? T('Verdichten', 'Compacting') : esc(u.skill || '') + (u.level ? ' ' + u.level : '')}${it.stage ? ' · ' + T('Stufe ', 'Tier ') + roman(it.stage) : ''}</span></span></a>`;
+      }).join('')}</div>`;
+    }
+    h += `</div></div>`;
+    return h;
+  });
+  function infobox(x, id) {
+    if (!x) { const v = vanilla[id]; return v ? `<table class="info" style="margin-top:16px"><tr><td>ID</td><td><code>${esc(v.mat)}</code></td></tr></table>` : ''; }
+    const rows = [];
+    const r = rar[x.rarity]; if (r) rows.push([T('Seltenheit', 'Rarity'), `<span style="color:${r.color}">${esc(N(r))}</span>`]);
+    if (x.stage) rows.push([T('Stufe', 'Tier'), roman(x.stage)]);
+    if (x.skill) rows.push(['Skill', esc(x.skill)]);
+    if (x.weapon_kind) rows.push([T('Art', 'Kind'), esc(subLabel(x.weapon_kind))]);
+    if (x.role) rows.push([T('Klasse', 'Class'), esc(x.role)]);
+    if (x.mana) rows.push(['Mana', num(x.mana)]);
+    if (x.cooldown_s) rows.push([T('Abklingzeit', 'Cooldown'), num(x.cooldown_s) + ' s']);
+    if (x.pillar) rows.push([T('Bereich', 'Area'), esc(subLabel(x.pillar))]);
+    if (x.dungeon_floor) rows.push([T('Dungeon ab Etage', 'Dungeon from floor'), x.dungeon_floor]);
+    if (x.mat) rows.push([T('Basis-Item', 'Base item'), `<code>${esc(x.mat)}</code>`]);
+    rows.push(['ID', `<code>${esc(x.id.split(':')[1])}</code>`]);
+    let h = `<table class="info" style="margin-top:18px">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+    return h;
+  }
+  function obtainTable(ob) {
+    ob = ob.slice().sort((a, b) => (b.d.pct == null ? -1 : b.d.pct) - (a.d.pct == null ? -1 : a.d.pct));
+    const LIM = 8, more = ob.length - LIM;
+    return `<div class="wrap"><table class="tbl lim"><tr><th>${T('Quelle', 'Source')}</th><th>${T('Menge', 'Amount')}</th><th>${T('Chance', 'Chance')}</th></tr>${ob.map(({ s, d }, i) => `<tr${i >= LIM ? ' class="more"' : ''}>
+      <td><a href="#/src/${s._i}"><b>${esc(N(s))}</b></a><div class="stype">${esc(T(...(STYPE[s.type] || [s.type, s.type])))} · ${esc(T(...(PLUG[s.plugin] || [s.plugin, s.plugin])))}</div>${s.where ? `<div class="note">${esc(N(s, 'where'))}</div>` : ''}${d.note ? `<div class="note">${esc(N(d, 'note'))}</div>` : ''}</td>
+      <td>${amount(d)}</td><td>${chance(d)}</td></tr>`).join('')}${more > 0 ? `<tr class="showmore"><td colspan="3"><span class="chip" data-more="1">${T('Alle ' + ob.length + ' Quellen anzeigen', 'Show all ' + ob.length + ' sources')}</span></td></tr>` : ''}</table></div>`;
+  }
+  function recipeBox(r) {
+    const st = r.station === 'compact' ? T('Verdichten (Werkbank oder Verdichter)', 'Compacting (crafting table or compactor)') : T('Schmiede', 'Forge') + ' · /schmiede';
+    return `<div class="recipe"><div class="ings">${r.ingredients.map(i => link(i.ref, i.amount)).join('')}</div><span class="arrow">➜</span>${link(r.result, 1)}
+      <div class="req">${esc(st)}${r.skill ? ' · ' + T('braucht ', 'needs ') + `<b>${esc(r.skill)} ${r.level}</b>` : ''}${r.keeps_enchants ? ' · ' + T('Verzauberungen bleiben erhalten', 'enchantments are kept') : ''}</div></div>`;
+  }
+  function setBlock(setId, self) {
+    const pieces = Object.values(items).filter(x => x.set === setId);
+    const s = (W.sets || {})[setId] || {};
+    let h = `<h2>${T('Set', 'Set')}${s.name ? ': ' + esc(N(s)) : ''}</h2><div class="grid">${pieces.map(card).join('')}</div>`;
+    if (s.bonus) h += `<div class="box" style="margin-top:10px"><b>${esc(N(s, 'bonus_header'))}</b><ul>${(T(s.bonus, s.bonus_en) || []).map(b => `<li>${esc(b)}</li>`).join('')}</ul></div>`;
+    return h;
+  }
+
+  // Sets
+  route(/^\/sets$/, () => {
+    const by = {};
+    Object.values(items).filter(x => x.set).forEach(x => (by[x.set] = by[x.set] || []).push(x));
+    const l = Object.entries(by).sort((a, b) => (a[1][0].stage || 0) - (b[1][0].stage || 0));
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › Items</div><h1>${T('Rüstungs-Sets', 'Armor sets')} <small class="mut">(${l.length})</small></h1>
+      <div class="wrap"><table class="tbl"><tr><th>Set</th><th>${T('Teile', 'Pieces')}</th><th>${T('Stufe', 'Tier')}</th><th>${T('Klasse', 'Class')}</th></tr>${l.map(([id, ps]) => {
+        const chest = ps.find(p => /_chest$/.test(p.id)) || ps[0]; const s = (W.sets || {})[id] || {};
+        return `<tr><td><a href="#/i/${encodeURIComponent(chest.id)}"><b style="color:${(rar[chest.rarity] || {}).color}">${esc(s.name ? N(s) : N(chest).replace(/(brustpanzer|chestplate|harnisch|robe|weste|jacke)/ig, '').trim())}</b></a></td>
+          <td>${ps.map(p => `<a href="#/i/${encodeURIComponent(p.id)}" data-ref="${esc(p.id)}">${img(p.icon)}</a>`).join(' ')}</td><td>${chest.stage ? roman(chest.stage) : '–'}</td><td>${esc(chest.role || s.role || '')}</td></tr>`;
+      }).join('')}</table></div>`;
+  });
+
+  // Einzelne Quelle
+  route(/^\/src\/(\d+)$/, i => {
+    const s = sources[+i]; if (!s) return '';
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › ${W[s.plugin] ? `<a href="#/s/${s.plugin}">${T(...(PLUG[s.plugin] || [s.plugin, s.plugin]))}</a>` : esc(T(...(PLUG[s.plugin] || [s.plugin, s.plugin])))}</div>
+      <h1>${esc(N(s))}</h1><div class="badges" style="margin-bottom:14px"><span class="badge g">${esc(T(...(STYPE[s.type] || [s.type, s.type])).toUpperCase())}</span></div>
+      ${s.where ? `<p class="mut">${esc(N(s, 'where'))}</p>` : ''}${dropTable(s.drops)}${relatedPage(s)}`;
+  });
+  function relatedPage(s) {
+    if (s.type === 'boss') { const b = bosses.find(b => b.id === s.id); if (b) return `<p><a href="#/boss/${b.id}">${T('Zur Boss-Seite', 'Boss page')} ›</a></p>`; }
+    return '';
+  }
+  function dropTable(drops) {
+    if (!drops || !drops.length) return `<div class="empty">${T('Keine Drops.', 'No drops.')}</div>`;
+    const cnt = {}; drops.forEach(d => { const n = N(d, 'note'); if (n) cnt[n] = (cnt[n] || 0) + 1; });
+    const shared = Object.keys(cnt).filter(n => cnt[n] >= 2);
+    return `${shared.map(n => `<p class="note" style="margin:4px 0 8px">ⓘ ${esc(n)}</p>`).join('')}<div class="wrap"><table class="tbl"><tr><th>Item</th><th>${T('Menge', 'Amount')}</th><th>${T('Chance', 'Chance')}</th></tr>${drops.map(d => { const n = N(d, 'note'); return `<tr><td>${inlineRef(d.ref)}${n && !shared.includes(n) ? `<div class="note">${esc(n)}</div>` : ''}</td><td>${amount(d)}</td><td>${chance(d)}</td></tr>`; }).join('')}</table></div>`;
+  }
+  function sourcesOf(plugin, filter) {
+    const l = sources.filter(s => s.plugin === plugin && (!filter || filter(s)));
+    if (!l.length) return '';
+    return l.map(s => `<details class="src"><summary><b>${esc(N(s))}</b> <span class="stype">${esc(T(...(STYPE[s.type] || [s.type, s.type])))} · ${(s.drops || []).length} Drops</span>
+      <span class="sicons">${(s.drops || []).slice(0, 8).map(d => { const x = ref(d.ref); return x.icon ? img(x.icon) : ''; }).join('')}</span></summary>
+      <div class="sbody">${s.where ? `<div class="note" style="margin-bottom:8px">${esc(N(s, 'where'))}</div>` : ''}${dropTable(s.drops)}<p class="note"><a href="#/src/${s._i}">${T('Eigene Seite', 'Own page')} ›</a></p></div></details>`).join('');
+  }
+
+  // Mobs
+  route(/^\/mobs$/, () => {
+    const cats = (W.mobs && W.mobs.bestiary_cats) || [];
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a></div><h1>${T('Bestiarium', 'Bestiary')}</h1>
+      <p class="mut">${T('Alle Gegner in Vanilla Plus mit Gebiet und Drops. Mob-Level und Elite-Mobs geben zusätzlich Plus-Funde.', 'Every enemy in Vanilla Plus with area and drops. Mob levels and elite mobs add Plus finds.')}</p>
+      ${cats.map(c => { const l = mobs.filter(m => m.cat === c.id); return l.length ? `<h2>${esc(N(c))} <small class="mut">${esc(c.info || '')}</small></h2><div class="grid">${l.map(m =>
+        `<a class="card" href="#/mob/${m.id}">${img(m.img)}<span class="t"><b>${esc(N(m))}</b><span>${esc(zoneNames(m.zones))}</span></span></a>`).join('')}</div>` : ''; }).join('')}
+      <h2>${T('Plus-Funde von Mobs', 'Plus finds from mobs')}</h2>${sourcesOf('items', s => s.type === 'mob')}`;
+  });
+  function zoneNames(ids) { return (ids || []).map(z => { const o = zones.find(x => x.id === z); return o ? N(o) : z; }).join(', '); }
+  route(/^\/mob\/(\w+)$/, id => {
+    const m = mobs.find(m => m.id === id); if (!m) return '';
+    if (m.id.startsWith('boss_')) { location.hash = '#/boss/' + m.id.slice(5); return ''; }
+    const extra = sources.filter(s => s.type === 'mob' && (s.id === id || (id.includes(s.id) && s.id.length > 3)));
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › <a href="#/mobs">${T('Bestiarium', 'Bestiary')}</a></div>
+      <div class="head"><div class="big">${img(m.img)}</div><div><h1>${esc(N(m))}</h1><div class="badges">${(m.zones || []).map(z => { const o = zones.find(x => x.id === z); return o ? `<span class="badge" style="color:${o.color}">${esc(N(o))} · ${roman(o.min_stage)}–${roman(o.max_stage)}</span>` : ''; }).join('')}</div></div></div>
+      <p class="mut">${esc(N(m, 'where'))}</p>
+      <h2>Drops</h2><div class="wrap"><table class="tbl"><tr><th>Item</th><th>${T('Chance', 'Chance')}</th></tr>${(m.drops || []).map(d => `<tr><td>${esc(N(d, 'what'))}</td><td><span class="pct">${esc(N(d, 'chance'))}</span></td></tr>`).join('')}</table></div>
+      ${extra.length ? `<h2>${T('Plus-Funde', 'Plus finds')}</h2>` + extra.map(s => dropTable(s.drops) + (s.where ? `<p class="note">${esc(N(s, 'where'))}</p>` : '')).join('') : ''}
+      <h2>${T('Elite-Mobs', 'Elite mobs')}</h2>${sourcesOf('items', s => s.id === 'elite')}`;
+  });
+  route(/^\/zones$/, () => `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a></div><h1>${T('Kampf-Gebiete', 'Combat zones')}</h1>
+    <p class="mut">${T('Die Plus-Oberwelt ist in Gebiete mit Mob-Stufen eingeteilt. Je weiter weg, desto stärker.', 'The Plus overworld is split into zones with mob tiers. The further out, the stronger.')}</p>
+    <div class="wrap"><table class="tbl"><tr><th>${T('Gebiet', 'Zone')}</th><th>${T('Mob-Stufe', 'Mob tier')}</th><th>Mobs</th></tr>${zones.map(z => `<tr><td><b style="color:${z.color}">${esc(N(z))}</b></td><td>${roman(z.min_stage)}–${roman(z.max_stage)}</td>
+      <td>${mobs.filter(m => (m.zones || []).includes(z.id)).map(m => `<a href="#/mob/${m.id}" title="${esc(N(m))}">${img(m.img)}</a>`).join(' ')}</td></tr>`).join('')}</table></div>
+    ${W.hunt ? `<p><a href="#/s/hunt">${T('Jagd-Beute je Gebiet', 'Hunt loot per zone')} ›</a></p>` : ''}`);
+
+  // Bosse
+  route(/^\/bosses$/, () => `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a></div><h1>${T('Bosse', 'Bosses')}</h1>
+    <p class="mut">${T('Pfad-Bosse beschwörst du mit einem Beschwörungs-Item. Stufe wählen mit /bosse – höhere Stufen sind stärker und geben mehr Beute.', 'Path bosses are summoned with a summoning item. Choose the tier with /bosse – higher tiers are stronger and give more loot.')}</p>
+    <div class="grid">${bosses.map(b => `<a class="card" href="#/boss/${b.id}">${img(b.img)}<span class="t"><b>${esc(N(b))}</b><span>${b.dungeon_only ? 'Dungeon' : esc(b.skill || '')}</span></span></a>`).join('')}</div>
+    ${W.dungeons ? `<p><a href="#/s/dungeons">${T('Dungeon-Bosse', 'Dungeon bosses')} ›</a></p>` : ''}`);
+  route(/^\/boss\/(\w+)$/, id => {
+    const b = bosses.find(b => b.id === id); if (!b) return '';
+    const own = sources.filter(s => s.type === 'boss' && s.id === id);
+    const rules = (W.mobs && W.mobs.boss_rules) || {};
+    let h = `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › <a href="#/bosses">${T('Bosse', 'Bosses')}</a></div>
+      <div class="head"><div class="big">${img(b.img)}</div><div><h1>${esc(N(b))}</h1><div class="badges">${b.skill ? `<span class="badge g">${esc(b.skill).toUpperCase()}</span>` : ''}${b.dungeon_only ? '<span class="badge" style="color:#c084fc">DUNGEON</span>' : ''}</div></div></div>
+      <p class="mut">${esc(N(b, 'where'))}</p>`;
+    if (b.summon && items[b.summon]) h += `<h2>${T('Beschwören', 'Summon')}</h2>${link(b.summon, 1)}${(recipeOf[b.summon] || []).map(recipeBox).join('')}`;
+    if (b.attacks) h += `<h2>${T('Angriffe', 'Attacks')}</h2><div class="kv">${b.attacks.map(a => `<span>• <b>${esc(a)}</b></span>`).join('')}</div>`;
+    if (b.tiers) h += `<h2>${T('Stufen & Belohnung', 'Tiers & rewards')}</h2><div class="wrap"><table class="tbl"><tr><th>${T('Beschwörung', 'Summon')}</th><th>${T('Boss-Stufe', 'Boss tier')}</th><th>${T('Geld', 'Money')}</th><th>Skill-XP</th><th>${T('Extra Boss-Teile', 'Extra boss parts')}</th></tr>
+      ${b.tiers.map(t => `<tr><td>${roman(t.tier)}</td><td>${roman(t.stage)}</td><td>${num(t.money)} $</td><td>${num(t.skill_xp)}</td><td>${t.extra_parts ? '+' + t.extra_parts : '–'}</td></tr>`).join('')}</table></div>
+      <p class="note">${T(`Belohnung gibt es für alle mit mindestens ${rules.min_share_pct || 5} % Schaden; unter ${rules.big_share_pct || 20} % gibt es die Hälfte.`, `Everyone with at least ${rules.min_share_pct || 5} % damage gets rewards; below ${rules.big_share_pct || 20} % it is halved.`)}</p>`;
+    if (own.length) h += `<h2>Drops</h2>` + own.map(s => dropTable(s.drops)).join('');
+    return h;
+  });
+
+  // Guides (Artikel aus dem In-Game-Wiki)
+  route(/^\/g\/(\w+)$/, cid => {
+    const c = (guide.categories || []).find(c => c.id === cid); if (!c) return '';
+    const l = (guide.articles || []).filter(a => a.cat === cid);
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › Guides</div><h1>${esc(N(c, 'title'))}</h1><p class="mut">${esc(N(c, 'desc') || '')}</p>
+      <div class="grid">${l.map(a => `<a class="card" href="#/a/${a.id}">${img(a.img)}<span class="t"><b>${esc(N(a, 'title'))}</b><span>${a.new ? '<span style="color:#55ff55">NEU</span>' : ''}</span></span></a>`).join('')}</div>`;
+  });
+  route(/^\/a\/(\w+)$/, id => {
+    const a = arts[id]; if (!a) return '';
+    const c = (guide.categories || []).find(c => c.id === a.cat) || {};
+    const text = en() && a.text_en && a.text_en.length ? a.text_en : a.text;
+    const rel = (a.related || []).map(r => arts[r]).filter(Boolean);
+    return `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › <a href="#/g/${c.id}">${esc(N(c, 'title'))}</a></div>
+      <div class="art"><div class="head"><div class="big">${img(a.img)}</div><div><h1>${esc(N(a, 'title'))}</h1></div></div>
+      <div class="box">${(text || []).map(l => `<div class="ln">${segs(l) || '&nbsp;'}</div>`).join('')}</div>
+      ${(a.buttons || []).length ? `<div class="btns">${a.buttons.map(b => `<span class="cmd" data-copy="/${esc(b.command)}" title="${T('Befehl kopieren', 'Copy command')}">/${esc(b.command)} <span class="dim">· ${esc(N(b, 'label'))}</span></span>`).join('')}</div>` : ''}
+      ${rel.length ? `<h2>${T('Siehe auch', 'See also')}</h2><div class="grid">${rel.map(r => `<a class="card" href="#/a/${r.id}">${img(r.img)}<span class="t"><b>${esc(N(r, 'title'))}</b></span></a>`).join('')}</div>` : ''}</div>`;
+  });
+
+  route(/^\/pet\/(\w+)$/, id => (window.PGW_PET ? window.PGW_PET(id) : ''));
+
+  // Systeme (Plugin-Daten). Eigene Darstellungen in SYS, sonst generische Tabellen.
+  const SYS = {};
+  route(/^\/s\/(\w+)$/, k => {
+    const data = W[k];
+    let h = `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › ${T('Welt', 'World')}</div><h1>${T(...(PLUG[k] || [k, k]))}</h1>`;
+    const arts2 = (guide.articles || []).filter(a => (a.tags || []).some(t => t === k) || a.id === k || a.id.startsWith(k));
+    if (arts2.length) h += `<div class="toolbar">${arts2.slice(0, 6).map(a => `<a class="chip" href="#/a/${a.id}">📖 ${esc(N(a, 'title'))}</a>`).join('')}</div>`;
+    h += SYS[k] ? SYS[k](data) : generic(data);
+    const src = sourcesOf(k);
+    if (src) h += `<h2>${T('Drops & Belohnungen', 'Drops & rewards')}</h2>` + src;
+    return h;
+  });
+  function generic(o, depth) {
+    depth = depth || 0;
+    if (o == null) return '';
+    if (Array.isArray(o)) {
+      if (!o.length) return '';
+      if (typeof o[0] !== 'object') return `<div class="kv">${o.map(v => `<span>${esc(fmt(v))}</span>`).join('')}</div>`;
+      const keys = [];
+      o.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k) && !/_en$/.test(k) && k !== 'img' && typeof r[k] !== 'object') keys.push(k); }));
+      const nested = [];
+      o.forEach(r => Object.keys(r).forEach(k => { if (r[k] && typeof r[k] === 'object' && !nested.includes(k)) nested.push(k); }));
+      return `<div class="wrap"><table class="tbl"><tr>${o.some(r => r.img) ? '<th></th>' : ''}${keys.map(k => `<th>${esc(label(k))}</th>`).join('')}${nested.map(k => `<th>${esc(label(k))}</th>`).join('')}</tr>
+        ${o.map(r => `<tr>${o.some(r => r.img) ? `<td>${r.img ? img(r.img) : ''}</td>` : ''}${keys.map(k => `<td>${cell(r, k)}</td>`).join('')}${nested.map(k => `<td>${small(r[k])}</td>`).join('')}</tr>`).join('')}</table></div>`;
+    }
+    if (typeof o === 'object') {
+      let h = '';
+      const flat = Object.keys(o).filter(k => typeof o[k] !== 'object' && !/_en$/.test(k) && k !== 'img');
+      if (flat.length) h += `<div class="box kv" style="margin-bottom:10px">${flat.map(k => `<span>${esc(label(k))}: <b>${esc(fmt(T(o[k], o[k + '_en'])))}</b></span>`).join('')}</div>`;
+      Object.keys(o).filter(k => o[k] && typeof o[k] === 'object').forEach(k => { h += `<h${depth ? 3 : 2}>${esc(label(k))}</h${depth ? 3 : 2}>` + generic(o[k], depth + 1); });
+      return h;
+    }
+    return esc(fmt(o));
+  }
+  function cell(r, k) {
+    const v = T(r[k], r[k + '_en']);
+    if (typeof v === 'string' && /^(mat|gear|ench|vanilla|pet|ultra|book):/.test(v)) return inlineRef(v);
+    return esc(fmt(v));
+  }
+  function small(v) {
+    if (Array.isArray(v)) return v.map(x => typeof x === 'object' ? (x.ref ? inlineRef(x.ref) + (x.pct != null ? ' ' + chance(x) : '') : esc(Object.values(x).filter(y => typeof y !== 'object').map(fmt).join(' · '))) : (/^(mat|gear|ench|vanilla|pet):/.test(x) ? inlineRef(x) : esc(fmt(x)))).join('<br>');
+    if (v && typeof v === 'object') return esc(Object.entries(v).filter(([k]) => !/_en$/.test(k)).map(([k, x]) => label(k) + ': ' + (typeof x === 'object' ? JSON.stringify(x) : fmt(x))).join(' · '));
+    return esc(fmt(v));
+  }
+  function fmt(v) { return typeof v === 'number' ? num(v) : typeof v === 'boolean' ? (v ? '✔' : '✘') : v == null ? '' : String(v); }
+  const LABELS = {
+    id: 'ID', name: ['Name', 'Name'], stage: ['Stufe', 'Tier'], level: ['Level', 'Level'], min_stage: ['ab Stufe', 'from tier'], max_stage: ['bis Stufe', 'to tier'], where: ['Wo', 'Where'],
+    drop: 'Drop', drops: 'Drops', chance: ['Chance', 'Chance'], pct: ['Chance %', 'Chance %'], xp: 'XP', hp: ['Leben', 'HP'], power: ['Abbau-Kraft', 'Mining power'], tool: ['Werkzeug', 'Tool'],
+    min: 'Min', max: 'Max', layer: ['Schicht', 'Layer'], price: ['Preis', 'Price'], skill: 'Skill', unlock: ['Freischaltung', 'Unlock'], weight: ['Gewicht', 'Weight'], rarity: ['Seltenheit', 'Rarity'],
+    floor: ['Etage', 'Floor'], boss: 'Boss', theme: ['Thema', 'Theme'], kind: ['Art', 'Kind'], block: 'Block', log: ['Stamm', 'Log'], entity: ['Wesen', 'Entity'], value: ['Wert', 'Value']
+  };
+  function label(k) { const l = LABELS[k]; return l ? (Array.isArray(l) ? T(l[0], l[1]) : l) : k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()); }
+
+  // ------------------------------------------------------------------ Suche
+  const norm = s => String(s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').trim();
+  let INDEX = null;
+  function buildIndex() {
+    const l = [];
+    const add = (o) => { o.n = norm(o.title + ' ' + (o.title2 || '')); o.w = (o.n + ' ' + norm((o.tags || []).join(' '))).split(/\s+/).filter(Boolean); l.push(o); };
+    Object.values(items).forEach(x => add({ k: T(...TYPE[itemType(x)] || ['Item', 'Item']), title: N(x), title2: en() ? x.name : x.name_en, href: '#/i/' + encodeURIComponent(x.id), icon: x.icon, color: (rar[x.rarity] || {}).color, ref: x.id, tags: [x.id.split(':')[1], x.skill, x.set].filter(Boolean), boost: 3 }));
+    Object.values(vanilla).filter(v => !v.x).forEach(v => add({ k: 'Vanilla', title: N(v), title2: en() ? v.name : v.name_en, href: '#/i/' + encodeURIComponent(v.id), icon: v.icon, ref: v.id, tags: [v.mat], boost: 0 }));
+    mobs.forEach(m => add({ k: 'Mob', title: N(m), title2: en() ? m.name : m.name_en, href: '#/mob/' + m.id, icon: m.img, tags: [m.id], boost: 2 }));
+    bosses.forEach(b => add({ k: 'Boss', title: N(b), title2: en() ? b.name : b.name_en, href: '#/boss/' + b.id, icon: b.img, tags: ['boss', b.id], boost: 3 }));
+    (guide.articles || []).forEach(a => add({ k: 'Guide', title: N(a, 'title'), title2: en() ? a.title : a.title_en, href: '#/a/' + a.id, icon: a.img, tags: a.tags || [], boost: 1 }));
+    sources.forEach(s => { if (s.name) add({ k: T(...(STYPE[s.type] || [s.type, s.type])), title: N(s), title2: '', href: '#/src/' + s._i, tags: [s.id, s.plugin], boost: 0 }); });
+    Object.keys(PLUG).filter(k => W[k]).forEach(k => add({ k: T('Gebiet', 'Area'), title: T(...PLUG[k]), title2: PLUG[k][en() ? 0 : 1], href: '#/s/' + k, tags: [k], boost: 4 }));
+    zones.forEach(z => add({ k: T('Kampf-Gebiet', 'Combat zone'), title: N(z), title2: en() ? z.name : z.name_en, href: '#/zones', tags: [z.id], boost: 1 }));
+    INDEX = l;
+  }
+  const SYN = {};
+  Object.entries(guide.synonyms || {}).forEach(([k, v]) => { SYN[norm(k)] = (v || []).map(norm); });
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return dp[a.length][b.length];
+  }
+  function search(q) {
+    if (!INDEX) buildIndex();
+    const nq = norm(q); if (!nq) return [];
+    const terms = nq.split(/\s+/);
+    const res = [];
+    for (const o of INDEX) {
+      let score = 0, ok = true;
+      for (const t of terms) {
+        const alts = [t].concat(SYN[t] || []);
+        let best = 0;
+        for (const a of alts) {
+          if (o.n === a) best = Math.max(best, 100);
+          else if (o.n.startsWith(a)) best = Math.max(best, 60);
+          for (const w of o.w) {
+            if (w === a) best = Math.max(best, 50);
+            else if (w.startsWith(a)) best = Math.max(best, 35 + Math.min(10, a.length));
+            else if (a.length >= 3 && w.includes(a)) best = Math.max(best, 22);
+            else if (a.length >= 4 && lev(a, w.slice(0, a.length + 1)) <= (a.length > 6 ? 2 : 1)) best = Math.max(best, 14);
+          }
+        }
+        if (!best) { ok = false; break; }
+        score += best;
+      }
+      if (ok) res.push([score + (o.boost || 0) - o.n.length * 0.05, o]);
+    }
+    res.sort((a, b) => b[0] - a[0]);
+    const seen = new Set();
+    return res.map(r => r[1]).filter(o => { const k = o.href; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  function hl(text, q) {
+    const t = esc(text); const terms = norm(q).split(/\s+/).filter(x => x.length > 1);
+    if (!terms.length) return t;
+    let out = t;
+    terms.forEach(term => { const re = new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i'); out = out.replace(re, '<mark>$1</mark>'); });
+    return out;
+  }
+  const qEl = $('#q'), sgEl = $('#suggest');
+  let sgSel = 0, sgList = [];
+  function showSuggest() {
+    const q = qEl.value.trim();
+    if (!q) { sgEl.hidden = true; return; }
+    sgList = search(q).slice(0, 9); sgSel = 0;
+    if (!sgList.length) { sgEl.innerHTML = `<div class="sg"><span class="t mut">${T('Nichts gefunden', 'Nothing found')}</span></div>`; sgEl.hidden = false; return; }
+    sgEl.innerHTML = sgList.map((o, i) => `<a class="sg ${i === sgSel ? 'on' : ''}" href="${o.href}" data-i="${i}">${o.icon ? img(o.icon) : '<span class="noimg">•</span>'}<span class="t"><b style="${o.color ? 'color:' + o.color : ''}">${hl(o.title, q)}</b></span><span class="k">${esc(o.k)}</span></a>`).join('')
+      + `<div class="sg-more" data-all="1">${T('Alle Treffer für', 'All results for')} „${esc(q)}“ ›</div>`;
+    sgEl.hidden = false;
+  }
+  qEl.addEventListener('input', showSuggest);
+  qEl.addEventListener('focus', showSuggest);
+  qEl.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sgSel = (sgSel + (e.key === 'ArrowDown' ? 1 : -1) + sgList.length) % Math.max(1, sgList.length); sgEl.querySelectorAll('.sg').forEach((a, i) => a.classList.toggle('on', i === sgSel)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (sgList[sgSel] && !e.shiftKey) location.hash = sgList[sgSel].href; else location.hash = '#/search/' + encodeURIComponent(qEl.value.trim()); sgEl.hidden = true; qEl.blur(); }
+    else if (e.key === 'Escape') { sgEl.hidden = true; qEl.blur(); }
+  });
+  sgEl.addEventListener('mousedown', e => {
+    const a = e.target.closest('[data-all]'); if (a) { e.preventDefault(); location.hash = '#/search/' + encodeURIComponent(qEl.value.trim()); sgEl.hidden = true; qEl.blur(); }
+  });
+  sgEl.addEventListener('click', () => { sgEl.hidden = true; qEl.blur(); });
+  document.addEventListener('click', e => { if (!e.target.closest('.search')) sgEl.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== qEl && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); qEl.focus(); qEl.select(); } });
+  route(/^\/search\/(.*)$/, q => {
+    const r = search(q);
+    return `<h1>${T('Suche', 'Search')}: „${esc(q)}“ <small class="mut">(${r.length})</small></h1>${r.length ? `<div class="grid">${r.slice(0, 200).map(o => `<a class="card" href="${o.href}" ${o.ref ? `data-ref="${esc(o.ref)}"` : ''}>${o.icon ? img(o.icon) : '<span class="noimg">•</span>'}<span class="t"><b style="${o.color ? 'color:' + o.color : ''}">${hl(o.title, q)}</b><span>${esc(o.k)}</span></span></a>`).join('')}</div>`
+      : `<div class="empty">${T('Nichts gefunden. Versuch ein anderes Wort – z. B. den englischen Namen.', 'Nothing found. Try another word – e.g. the German name.')}</div>`}`;
+  });
+
+  // ------------------------------------------------------------------ Tooltip beim Drueberfahren
+  const tip = $('#tip');
+  document.addEventListener('mouseover', e => {
+    const a = e.target.closest('[data-ref]');
+    if (!a || !items[a.dataset.ref] || matchMedia('(hover: none)').matches) { tip.hidden = true; return; }
+    tip.innerHTML = tooltip(items[a.dataset.ref]); tip.hidden = false;
+  });
+  document.addEventListener('mousemove', e => {
+    if (tip.hidden) return;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = e.clientX + 18, y = e.clientY + 14;
+    if (x + w > innerWidth - 8) x = e.clientX - w - 18;
+    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  });
+  document.addEventListener('mouseout', e => { if (e.target.closest('[data-ref]') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-ref]'))) tip.hidden = true; });
+
+  // ------------------------------------------------------------------ Start
+  $('#lang').textContent = L.toUpperCase();
+  $('#lang').onclick = () => { L = en() ? 'de' : 'en'; localStorage.setItem('pgwiki-lang', L); document.documentElement.lang = L; $('#lang').textContent = L.toUpperCase(); qEl.placeholder = (innerWidth < 760 ? T('Suchen …', 'Search …') : T('Suche nach Items, Mobs, Bossen, Gebieten …', 'Search items, mobs, bosses, areas …')); INDEX = null; nav(); render(); };
+  $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+  document.documentElement.lang = L;
+  qEl.placeholder = (innerWidth < 760 ? T('Suchen …', 'Search …') : T('Suche nach Items, Mobs, Bossen, Gebieten …', 'Search items, mobs, bosses, areas …'));
+  window.addEventListener('hashchange', () => { tip.hidden = true; render(); });
+  window.PGW = { SYS, W, T, N, esc, img, inlineRef, link, dropTable, chance, amount, roman, num, generic, sources, items, label, recipeBox, card, render };
+  document.addEventListener('DOMContentLoaded', () => { nav(); render(); });
+})();
