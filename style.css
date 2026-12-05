@@ -22,7 +22,7 @@ code, kbd { font-family: var(--mc); font-size: 12.5px; background: var(--bg3); b
 .top { position: sticky; top: 0; z-index: 20; height: var(--top); display: flex; align-items: center; gap: 16px; padding: 0 18px;
   background: rgba(15, 17, 23, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 2px; font-weight: 800; font-size: 20px; letter-spacing: .01em; white-space: nowrap; text-decoration: none !important; }
-.brand-logo { width: 30px; height: 30px; margin-right: 8px; border-radius: 6px; image-rendering: pixelated; }
+.brand-logo { width: 30px; height: 30px; margin-right: 8px; border-radius: 6px; }
 .b1 { color: #55ff55; } .b2 { color: #55ffff; } .b3 { color: var(--text); font-weight: 600; margin-left: 6px; }
 .menu-btn { display: none; background: none; border: 0; color: var(--text); font-size: 22px; cursor: pointer; }
 .search { position: relative; flex: 1; max-width: 640px; margin: 0 auto; }
@@ -62,6 +62,8 @@ mark { background: rgba(85, 255, 255, .18); color: inherit; border-radius: 3px; 
 .hero { padding: 34px 32px; border-radius: 18px; background: radial-gradient(1200px 300px at 0% 0%, rgba(85,255,85,.10), transparent 60%),
   radial-gradient(900px 300px at 100% 0%, rgba(85,255,255,.10), transparent 60%), var(--bg2); border: 1px solid var(--line); margin-bottom: 26px; }
 .hero h1 { font-size: 34px; margin-bottom: 6px; }
+.hero-logo { float: right; width: 96px; height: 96px; border-radius: 20px; margin: 0 0 12px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+@media (max-width: 760px) { .hero-logo { width: 64px; height: 64px; border-radius: 12px; } }
 .hero p { color: var(--mut); margin: 0 0 18px; max-width: 720px; }
 .stats { display: flex; flex-wrap: wrap; gap: 10px; }
 .stat { background: var(--bg3); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
