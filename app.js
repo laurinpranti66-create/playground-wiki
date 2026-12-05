@@ -188,7 +188,7 @@
     const tiles = [];
     Object.keys(TYPE).forEach(t => { const n = countType(t); if (n) tiles.push([`#/items/${t}`, firstIcon(t), T(...TYPE[t]), n + ' ' + T('Einträge', 'entries')]); });
     const sys = ['mining', 'grove', 'garden', 'fishing', 'hunt', 'dungeons', 'pets', 'enchants'].filter(k => W[k]);
-    return `<div class="hero"><img class="hero-logo" src="logo.png" alt=""><h1><span class="b1">Play</span><span class="b2">Ground</span> Wiki</h1>
+    return `<div class="hero"><img class="hero-logo" src="logo.png?v=80d0b502" alt=""><h1><span class="b1">Play</span><span class="b2">Ground</span> Wiki</h1>
       <p>${T('Alles zu Vanilla Plus an einem Ort: jedes Item mit Rezept und Herkunft, alle Drops mit echten Chancen, Mobs, Bosse, Gebiete und Guides. Die Daten kommen direkt aus dem Spiel.',
         'Everything about Vanilla Plus in one place: every item with its recipe and source, all drops with real chances, mobs, bosses, areas and guides. The data comes straight from the game.')}</p>
       <div class="stats"><div class="stat"><b>${nItems}</b><span>Items</span></div><div class="stat"><b>${recipes.length}</b><span>${T('Rezepte', 'Recipes')}</span></div>
