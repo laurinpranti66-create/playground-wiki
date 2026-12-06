@@ -196,3 +196,17 @@ details.src .sbody { padding: 0 14px 12px; }
 details.src .wrap { background: var(--bg); }
 .howsum { margin: 6px 0 10px; line-height: 1.7; }
 .howsum b { font-weight: 700; }
+
+.srcrow { display: flex; gap: 10px; align-items: flex-start; }
+.srcrow .sico { width: 28px; height: 28px; flex: none; margin-top: 2px; }
+.srcrow .noimg { width: 28px; flex: none; }
+.tbl tr.grp { cursor: pointer; }
+.tbl tr.grp:hover td { background: rgba(255,255,255,.035); }
+.tbl tr.grp .og-t { color: var(--acc2); font-weight: 600; white-space: nowrap; }
+.tbl tr.grp.open .og-t { opacity: .6; }
+.tbl tr.sub { display: none; }
+.tbl tr.sub.show { display: table-row; }
+.tbl tr.sub td { background: rgba(0,0,0,.18); font-size: 13px; }
+.tbl tr.sub td:first-child { padding-left: 34px; }
+.tbl tr.sub .sico { width: 20px; height: 20px; }
+.chip.sm { font-size: 11px; padding: 1px 7px; vertical-align: 1px; }

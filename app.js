@@ -253,6 +253,7 @@
     return `<a class="card" href="#/i/${encodeURIComponent(x.id)}" data-ref="${esc(x.id)}"><span class="${x.glint ? 'glint' : ''}">${img(x.icon)}</span><span class="t"><b style="color:${r.color || 'inherit'}">${esc(N(x))}</b><span>${esc(sub)}</span></span></a>`;
   }
   main.addEventListener('click', e => {
+    const og = e.target.closest('tr[data-og]'); if (og && !e.target.closest('a')) { const on = og.classList.toggle('open'); og.closest('table').querySelectorAll('tr.' + og.dataset.og).forEach(t => t.classList.toggle('show', on)); return; }
     const m = e.target.closest('[data-more]'); if (m) { const t = m.closest('table'); t.classList.remove('lim'); m.closest('tr').remove(); return; }
     const c = e.target.closest('[data-f]'); if (!c || c.tagName === 'SELECT') return;
     listState[c.dataset.f] = c.dataset.v; render();
@@ -360,12 +361,71 @@
     let h = `<table class="info" style="margin-top:18px">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
     return h;
   }
+  // Bild einer Quelle: gleichnamiges Wesen/Boss/Fisch aus den System-Daten, sonst ein Symbol je Art
+  let SRCIMG = null;
+  function srcIcon(s) {
+    if (!SRCIMG) {
+      SRCIMG = {};
+      const walk = o => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (o.name) { const egg = typeof o.entity === 'string' ? (vanilla['vanilla:' + o.entity + '_SPAWN_EGG'] || {}).icon : null; const ic = typeof o.icon === 'string' ? (/\.png$/.test(o.icon) ? o.icon : (vanilla['vanilla:' + o.icon] || {}).icon) : null;
+          const c = SRCIMG[o.name] || {}; SRCIMG[o.name] = { img: c.img || o.img, egg: c.egg || egg, icon: c.icon || ic }; } Object.values(o).forEach(v => typeof v === 'object' && walk(v)); } };
+      ['mobs', 'hunt', 'fishing', 'grove', 'realms', 'garden', 'mining', 'dungeons', 'pets'].forEach(k => walk(W[k]));
+    }
+    const base = (s.name || '').replace(/\s+(?:[IVX]+|\d+)$/, '');
+    const c = SRCIMG[s.name] || SRCIMG[base], im = c && ((c.img && !/\/v_/.test(c.img) ? c.img : null) || c.egg || c.img || ((s.type === 'boss' || s.type === 'mob') ? null : c.icon));
+    if (im) return im;
+    const v = { chest: 'CHEST', fishing: 'FISHING_ROD', crop: 'WHEAT', tree: 'OAK_SAPLING', ore: 'IRON_ORE', shop: 'EMERALD', visitor: 'BELL', pest: 'SPIDER_EYE',
+      mob: 'ROTTEN_FLESH', boss: 'WITHER_SKELETON_SKULL', animal: 'WHEAT', world: 'COMPASS', other: 'BOOK', reward: s.plugin === 'dungeons' ? 'NETHER_STAR' : 'CHEST' }[s.type] || 'CHEST';
+    return (vanilla['vanilla:' + v] || {}).icon;
+  }
+  // "Beute-Truhe Meister-Etage 10" -> Familie "Beute-Truhe", Teil {m:true, n:10}
+  function srcFamily(s) {
+    const nm = N(s), m = nm.match(/^(.*?)\s+(Meister-|Master )?(?:Etage\s+|Floor\s+|Stufe\s+|Tier\s+)?(\d+|[IVX]+)$/);
+    if (!m) return null;
+    const v = /^\d+$/.test(m[3]) ? +m[3] : ({ I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 }[m[3]] || 0);
+    return { base: m[1], master: !!m[2], n: v, roman: !/^\d+$/.test(m[3]), floor: /Etage|Floor/.test(nm) };
+  }
+  function range(a, roman) { a = [...new Set(a)].sort((x, y) => x - y); const f = n => roman ? roman_(n) : n; return a.length > 1 ? f(a[0]) + '–' + f(a[a.length - 1]) : f(a[0]); }
+  function roman_(n) { return ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || n; }
+  function pctRange(l) {
+    const p = l.map(x => x.d.pct).filter(x => x != null); if (!p.length) return '<span class="dim">–</span>';
+    const lo = Math.min(...p), hi = Math.max(...p); const f = v => num(v, v < 1 ? 3 : 2);
+    return `<span class="pct">${lo === hi ? f(lo) : f(lo) + ' – ' + f(hi)} %</span>`;
+  }
+  function srcCell(s, d, sub) {
+    if (sub) return `<td><div class="srcrow">${img(srcIcon(s), 'sico')}<div><a href="#/src/${s._i}"><b>${esc(s.where ? N(s, 'where') : N(s))}</b></a>${d.note ? `<div class="note">${esc(N(d, 'note'))}</div>` : ''}</div></div></td>`;
+    return `<td><div class="srcrow">${img(srcIcon(s), 'sico')}<div><a href="#/src/${s._i}"><b>${esc(N(s))}</b></a>${sub ? '' : `<div class="stype">${esc(T(...(STYPE[s.type] || [s.type, s.type])))} · ${esc(T(...(PLUG[s.plugin] || [s.plugin, s.plugin])))}</div>`}${s.where && s.where !== s.name ? `<div class="note">${esc(N(s, 'where'))}</div>` : ''}${d.note ? `<div class="note">${esc(N(d, 'note'))}</div>` : ''}</div></div></td>`;
+  }
+  let OBG = 0;
   function obtainTable(ob) {
-    ob = ob.slice().sort((a, b) => (b.d.pct == null ? -1 : b.d.pct) - (a.d.pct == null ? -1 : a.d.pct));
-    const LIM = 8, more = ob.length - LIM;
-    return `<div class="wrap"><table class="tbl lim"><tr><th>${T('Quelle', 'Source')}</th><th>${T('Menge', 'Amount')}</th><th>${T('Chance', 'Chance')}</th></tr>${ob.map(({ s, d }, i) => `<tr${i >= LIM ? ' class="more"' : ''}>
-      <td><a href="#/src/${s._i}"><b>${esc(N(s))}</b></a><div class="stype">${esc(T(...(STYPE[s.type] || [s.type, s.type])))} · ${esc(T(...(PLUG[s.plugin] || [s.plugin, s.plugin])))}</div>${s.where ? `<div class="note">${esc(N(s, 'where'))}</div>` : ''}${d.note ? `<div class="note">${esc(N(d, 'note'))}</div>` : ''}</td>
-      <td>${amount(d)}</td><td>${chance(d)}</td></tr>`).join('')}${more > 0 ? `<tr class="showmore"><td colspan="3"><span class="chip" data-more="1">${T('Alle ' + ob.length + ' Quellen anzeigen', 'Show all ' + ob.length + ' sources')}</span></td></tr>` : ''}</table></div>`;
+    // doppelte Quellen (gleicher Name, gleiche Art, gleiche Chance) nur einmal
+    const hasPct = new Set(ob.filter(o => o.d.pct != null).map(o => N(o.s) + '|' + o.s.type));
+    ob = ob.filter(o => o.d.pct != null || !hasPct.has(N(o.s) + '|' + o.s.type));   // gleiche Quelle einmal mit, einmal ohne Chance -> nur die mit Chance
+    const seen = new Set(); ob = ob.filter(({ s, d }) => { const k = N(s) + '|' + s.type + '|' + d.pct + '|' + d.min + '|' + d.max; if (seen.has(k)) return false; seen.add(k); return true; });
+    // Gruppen: gleiche Quelle in mehreren Stufen (Dungeon-Etagen, Jagd-Stufen …) -> eine Zeile mit Spanne, aufklappbar
+    const fam = {}, rows = [];
+    ob.forEach(o => { const f = srcFamily(o.s); const k = f ? o.s.plugin + '|' + o.s.type + '|' + f.base : null; if (k) (fam[k] = fam[k] || { f, l: [] }).l.push({ ...o, f: srcFamily(o.s) }); else rows.push({ one: o }); });
+    Object.values(fam).forEach(g => { if (g.l.length >= 3) rows.push({ g }); else g.l.forEach(o => rows.push({ one: o })); });
+    const top = r => r.one ? (r.one.d.pct == null ? -1 : r.one.d.pct) : Math.max(...r.g.l.map(o => o.d.pct == null ? -1 : o.d.pct));
+    rows.sort((a, b) => top(b) - top(a));
+    const LIM = 8, more = rows.length - LIM;
+    const body = rows.map((r, i) => {
+      const cls = i >= LIM ? ' class="more"' : '';
+      if (r.one) return `<tr${cls}>${srcCell(r.one.s, r.one.d)}<td>${amount(r.one.d)}</td><td>${chance(r.one.d)}</td></tr>`;
+      const l = r.g.l.slice().sort((a, b) => (a.f.master - b.f.master) || (a.f.n - b.f.n)), s0 = l[0].s, id = 'og' + (++OBG);
+      const norm = l.filter(o => !o.f.master).map(o => o.f.n), mast = l.filter(o => o.f.master).map(o => o.f.n), rom = l[0].f.roman;
+      const lvl = r.g.f.floor
+        ? [norm.length ? T('Etage ', 'Floor ') + range(norm) : '', mast.length ? T('Meister ', 'Master ') + range(mast) : ''].filter(Boolean).join(' · ')
+        : T('Stufe ', 'Tier ') + range(l.map(o => o.f.n), rom);
+      const label = s0.plugin === 'dungeons' && s0.type === 'chest' ? T('Dungeon-Truhen', 'Dungeon chests') : r.g.f.base;
+      const pcts = l.map(o => o.d.pct).filter(x => x != null); const rising = pcts.length > 1 && pcts[pcts.length - 1] > pcts[0];
+      const amts = [...new Set(l.map(o => amount(o.d)))];
+      const info = mast.length ? `<tr class="sub ${id}"><td colspan="3" class="note">ⓘ ${T('Meister-Etagen werden nach Etage 7 frei: M1–M7 haben eigene Themen, ab M8 geht es endlos weiter – jede Stufe schwerer, dafür bessere Beute.', 'Master floors unlock after floor 7: M1–M7 have their own themes, from M8 it goes on endlessly – every level harder, with better loot.')}</td></tr>` : '';
+      return `<tr data-og="${id}" class="grp${i >= LIM ? ' more' : ''}"><td><div class="srcrow">${img(srcIcon(s0), 'sico')}<div><b>${esc(label)}</b> <span class="chip sm">${esc(lvl)}</span>
+        <div class="stype">${esc(T(...(STYPE[s0.type] || [s0.type, s0.type])))} · ${esc(T(...(PLUG[s0.plugin] || [s0.plugin, s0.plugin])))} · ${l.length} ${T('Quellen', 'sources')}</div>
+        <div class="note">${rising ? T('Je höher die Stufe, desto höher die Chance.', 'The higher the level, the better the chance.') + ' ' : ''}<span class="og-t">${T('Details ▾', 'Details ▾')}</span></div></div></div></td>
+        <td>${amts.length === 1 ? amts[0] : ''}</td><td>${pctRange(l)}</td></tr>${info}${l.map(o => `<tr class="sub ${id}">${srcCell(o.s, o.d, true)}<td>${amount(o.d)}</td><td>${chance(o.d)}</td></tr>`).join('')}`;
+    }).join('');
+    return `<div class="wrap"><table class="tbl lim"><tr><th>${T('Quelle', 'Source')}</th><th>${T('Menge', 'Amount')}</th><th>${T('Chance', 'Chance')}</th></tr>${body}${more > 0 ? `<tr class="showmore"><td colspan="3"><span class="chip" data-more="1">${T('Alle ' + rows.length + ' Quellen anzeigen', 'Show all ' + rows.length + ' sources')}</span></td></tr>` : ''}</table></div>`;
   }
   function recipeBox(r) {
     const st = stationLong(r);
