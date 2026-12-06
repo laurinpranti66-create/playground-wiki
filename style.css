@@ -194,3 +194,5 @@ details.src .sicons { margin-left: auto; display: flex; gap: 3px; }
 details.src .sicons img { width: 20px; height: 20px; }
 details.src .sbody { padding: 0 14px 12px; }
 details.src .wrap { background: var(--bg); }
+.howsum { margin: 6px 0 10px; line-height: 1.7; }
+.howsum b { font-weight: 700; }

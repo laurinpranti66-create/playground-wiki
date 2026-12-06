@@ -203,9 +203,27 @@
       <div class="box"><b>${tx(p, 'perk')}</b> – ${tx(p, 'perk_desc')}</div>
       <h2>${T('Werte auf Level 100', 'Stats at level 100')}</h2>` + tbl([T('Wert', 'Stat')].concat(rs.map(r => `<span style="color:${mcColor(r.color)}">${tx(r)}</span>`)),
       (p.stats || []).map(s => [`<span style="color:${s.color || 'inherit'}">${esc(s.symbol || '')} ${tx(s)}</span>`].concat((s.lv100_by_rarity || []).map(v => num(v))))) + `<p class="note">${esc(p.stats_formula || '')}</p>
-      <h2>${T('So bekommst du es', 'How to obtain')}</h2><p>${tx(p, 'obtain')}</p>`;
+      ` + (P.whereSection ? P.whereSection(p.ref || 'pet:' + p.id, null, p.obtain ? `<p>${tx(p, 'obtain')}</p>` : '') : `<h2>${T('So bekommst du es', 'How to obtain')}</h2><p>${tx(p, 'obtain')}</p>`);
     const by = ((d.drop || {}).by_skill || []).find(b => b.skill === p.skill);
     if (by && by.species_pct) h += `<p class="note">${T('Anteil dieser Art bei Funden über', 'Share of this species from')} ${tx(by)}: <b>${num(by.species_pct[p.id] != null ? by.species_pct[p.id] : '')} %</b></p>`;
+    return h;
+  };
+
+  // ------------------------------------------------------------------ Gebiete (Frostgipfel, Pilzmoor, Sternenriff)
+  SYS.realms = d => {
+    d = d || {};
+    let h = intro(d);
+    const art = ((W.guide || {}).articles || []).find(a => a.id === 'gebiete_neu');
+    if (art) h += `<p><a class="chip" href="#/a/${art.id}">📖 ${tx(art, 'title')}</a></p>`;
+    (d.realms || []).forEach(r => {
+      h += `<h2>${img(r.img)} ${tx(r)} <small class="mut">${T('Stufe', 'Tier')} ${esc(r.stages || '')}</small></h2><p class="mut">${tx(r, 'desc')} ${cmdChip(r.command)}</p>`;
+      h += kv([[T('NPC (Aufträge)', 'NPC (orders)'), tx(r, 'npc')]]);
+      if ((r.nodes || []).length) h += `<h3>${T('Abbau-Stellen', 'Resource spots')}</h3>` + tbl([T('Stelle', 'Spot'), 'Skill', T('Werkzeug', 'Tool'), 'Drop', T('Fund', 'Find'), T('Chance', 'Chance'), T('Wächst nach', 'Regrows')],
+        r.nodes.map(n => [`<b>${tx(n)}</b>${n.zone ? `<div class="note">${T('Zone', 'Zone')} ${n.zone}</div>` : ''}`, `${tx(n, 'skill')} ${n.level}`, tx(n, 'tool') + (n.power ? ` · ${T('Kraft', 'power')} ${n.power}` : ''),
+          vimg(n.block), refOrText(n.find), pct(n.find_pct), (n.regrow_s >= 60 ? Math.round(n.regrow_s / 60) + ' min' : n.regrow_s + ' s')]));
+      if ((r.mobs || []).length) h += `<h3>${T('Kreaturen', 'Creatures')}</h3>` + tbl([T('Kreatur', 'Creature'), T('Fund', 'Find'), T('Chance pro Kill', 'Chance per kill')],
+        r.mobs.map(m => [ent(m.entity) + ' <b>' + tx(m) + '</b>', refOrText(m.find), pct(m.find_pct)]));
+    });
     return h;
   };
 
@@ -214,7 +232,7 @@
     let h = `<p class="mut">${tx(d.ultra_rules || {}, 'note')}</p>`;
     h += `<h2>${T('Ultra-Verzauberungen', 'Ultra enchantments')} <small class="mut">(${(d.ultras || []).length})</small></h2>`;
     (d.ultras || []).forEach(u => {
-      h += `<h3 id="u-${u.id}">${vimg('ENCHANTED_BOOK', 'glint')} <span style="color:#ff55ff">${tx(u)}</span> <small class="dim">${tx(u, 'for')} · max ${roman(u.max)}</small></h3>` +
+      h += `<h3 id="u-${u.id}">${vimg('ENCHANTED_BOOK', 'glint')} <a href="#/i/ultra:${esc(u.id)}" style="color:#ff55ff">${tx(u)}</a> <small class="dim">${tx(u, 'for')} · max ${roman(u.max)}</small></h3>` +
         tbl([T('Stufe', 'Level'), T('Wirkung', 'Effect'), T('Kosten', 'Cost')], (u.levels || []).map(l => [roman(l.level), tx(l, 'effect'), (l.apply_levels_paid ? l.apply_levels_paid + ' ' + T('Level', 'levels') + ' (' + T('braucht ', 'needs ') + l.apply_levels_needed + ')' : '') + (l.apply_money ? ' + ' + num(l.apply_money, 0) + ' $' : '')]));
     });
     if ((d.enchants || []).length) {

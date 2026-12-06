@@ -27,6 +27,14 @@
     r.ingredients.forEach(i => { const l = (usedIn[i.ref] = usedIn[i.ref] || []); if (!l.includes(r)) l.push(r); });
   });
   sources.forEach((s, si) => { s._i = si; (s.drops || []).forEach(d => (obtain[d.ref] = obtain[d.ref] || []).push({ s, d })); });
+  // Abgeleitete Quellen aus build.py (z. B. jede Ultra aus jeder Quelle für zufällige Ultra-Bücher)
+  const DV = W.derived || {};
+  (DV.list || []).forEach(([r, i, di, f, ni]) => {
+    const s = sources[i]; const d0 = s && (s.drops || [])[di]; if (!d0) return;
+    const nt = (DV.notes || [])[ni] || [];
+    const d = Object.assign({}, d0, { ref: r, pct: d0.pct == null ? null : d0.pct * f, note: [nt[0], d0.note].filter(Boolean).join(' · '), note_en: [nt[1], d0.note_en || d0.note].filter(Boolean).join(' · ') });
+    (obtain[r] = obtain[r] || []).push({ s, d });
+  });
   const mobs = (W.mobs && W.mobs.bestiary) || [];
   const bosses = (W.mobs && W.mobs.bosses) || [];
   const zones = (W.mobs && W.mobs.zones) || [];
@@ -44,11 +52,11 @@
   const STYPE = {
     mob: ['Mob', 'Mob'], boss: ['Boss', 'Boss'], ore: ['Erz', 'Ore'], tree: ['Baum', 'Tree'], crop: ['Pflanze', 'Crop'], fishing: ['Angeln', 'Fishing'],
     chest: ['Truhe', 'Chest'], visitor: ['Besucher', 'Visitor'], pest: ['Schädling', 'Pest'], shop: ['Shop', 'Shop'], reward: ['Belohnung', 'Reward'],
-    world: ['Welt', 'World'], other: ['Sonstiges', 'Other']
+    world: ['Welt', 'World'], animal: ['Hof-Tier', 'Farm animal'], other: ['Sonstiges', 'Other']
   };
   const PLUG = {
     items: ['Vanilla Plus', 'Vanilla Plus'], mobs: ['Kampf', 'Combat'], fishing: ['Angeln', 'Fishing'], hunt: ['Jagd', 'Hunt'], mining: ['Tiefe', 'The Deep'],
-    grove: ['Hain', 'The Grove'], garden: ['Garten', 'Garden'], pets: ['Haustiere', 'Pets'], enchants: ['Verzauberungen', 'Enchanting'], dungeons: ['Dungeons', 'Dungeons']
+    grove: ['Hain', 'The Grove'], realms: ['Gebiete', 'Realms'], garden: ['Garten', 'Garden'], pets: ['Haustiere', 'Pets'], enchants: ['Verzauberungen', 'Enchanting'], dungeons: ['Dungeons', 'Dungeons']
   };
   const MISC = {
     'book:ultra': { name: 'Ultra-Buch (zufällig)', name_en: 'Ultra Book (random)', icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, glint: true },
@@ -70,7 +78,7 @@
     if (MISC[r]) return { name: N(MISC[r]), icon: MISC[r].icon, glint: MISC[r].glint, href: '#/i/' + encodeURIComponent(r), ref: r };
     const [ns, id] = r.split(':');
     if (ns === 'pet') { const p = petById(id); if (p) return { name: N(p), icon: p.img, href: (W.pets.pets || []).includes(p) ? '#/pet/' + p.id : '#/s/pets', ref: r }; }
-    if (ns === 'ultra') { const u = ultraById(id); if (u) return { name: N(u), icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, glint: true, href: '#/s/enchants', ref: r }; }
+    if (ns === 'ultra') { const u = ultraById(id); if (u) return { name: N(u), icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, glint: true, href: '#/i/' + encodeURIComponent(r), color: '#ff55ff', ref: r }; }
     if (ns === 'other') {
       if (id.startsWith('trophy_') && W.fishing) { const f = (W.fishing.trophy_fish || []).find(f => f.id === id.slice(7)); if (f) return { name: T('Trophäe: ', 'Trophy: ') + N(f), icon: f.img, href: '#/s/fishing', ref: r }; }
       const o = OTHER[id]; if (o) return { name: T(o[0], o[1]), icon: (vanilla['vanilla:' + o[2]] || {}).icon, href: o[3] || '#/', ref: r };
@@ -141,7 +149,7 @@
   function sideIcon(r) { const x = items[r] || vanilla[r]; return x ? img(x.icon) : ''; }
   function firstIcon(t) { const x = Object.values(items).find(x => itemType(x) === t && x.icon); return x ? img(x.icon) : ''; }
   function nav() {
-    const sys = [['mining', 'vanilla:DIAMOND_PICKAXE'], ['grove', 'vanilla:OAK_LOG'], ['garden', 'vanilla:WHEAT'], ['fishing', 'vanilla:FISHING_ROD'],
+    const sys = [['mining', 'vanilla:DIAMOND_PICKAXE'], ['grove', 'vanilla:OAK_LOG'], ['realms', 'vanilla:SNOW_BLOCK'], ['garden', 'vanilla:WHEAT'], ['fishing', 'vanilla:FISHING_ROD'],
       ['hunt', 'vanilla:BOW'], ['dungeons', 'vanilla:WITHER_SKELETON_SKULL'], ['pets', 'vanilla:BONE'], ['enchants', 'vanilla:ENCHANTED_BOOK']].filter(([k]) => W[k]);
     let h = `<a href="#/">${img((vanilla['vanilla:GRASS_BLOCK'] || {}).icon)}${T('Startseite', 'Home')}</a>`;
     h += `<div class="grp">Items</div>`;
@@ -200,7 +208,7 @@
         <a class="tile" href="#/bosses">${sideIcon('vanilla:WITHER_SKELETON_SKULL')}<div><b>${T('Bosse', 'Bosses')}</b><span>${bosses.length} ${T('Bosse', 'bosses')}</span></div></a></div>
       <h2>Guides</h2><div class="tiles">${(guide.categories || []).map(c => `<a class="tile" href="#/g/${c.id}">${img(c.img)}<div><b>${esc(N(c, 'title'))}</b><span>${esc(N(c, 'desc') || '')}</span></div></a>`).join('')}</div>`;
   });
-  function sysIcon(k) { return sideIcon({ mining: 'vanilla:DIAMOND_PICKAXE', grove: 'vanilla:OAK_LOG', garden: 'vanilla:WHEAT', fishing: 'vanilla:FISHING_ROD', hunt: 'vanilla:BOW', dungeons: 'vanilla:WITHER_SKELETON_SKULL', pets: 'vanilla:BONE', enchants: 'vanilla:ENCHANTED_BOOK' }[k]); }
+  function sysIcon(k) { return sideIcon({ mining: 'vanilla:DIAMOND_PICKAXE', grove: 'vanilla:OAK_LOG', realms: 'vanilla:SNOW_BLOCK', garden: 'vanilla:WHEAT', fishing: 'vanilla:FISHING_ROD', hunt: 'vanilla:BOW', dungeons: 'vanilla:WITHER_SKELETON_SKULL', pets: 'vanilla:BONE', enchants: 'vanilla:ENCHANTED_BOOK' }[k]); }
   function sysSub(k) { const n = sources.filter(s => s.plugin === k).length; return n ? n + ' ' + T('Drop-Quellen', 'drop sources') : ''; }
 
   // Item-Listen
@@ -253,6 +261,7 @@
 
   // Item-Seite
   route(/^\/i\/(.+)$/, id => {
+    if (id.startsWith('ultra:')) return ultraPage(id);
     const x = items[id];
     const v = vanilla[id] || MISC[id];
     if (!x && !v && !obtain[id] && !usedIn[id]) return `<div class="empty">${T('Item nicht gefunden: ', 'Item not found: ')}${esc(id)}</div>`;
@@ -265,15 +274,8 @@
       ${x && x.stage ? `<span class="badge g">${T('STUFE', 'TIER')} ${roman(x.stage)}</span>` : ''}${type ? `<span class="badge g">${esc(T(...TYPE[type]).toUpperCase())}</span>` : ''}
       ${x && x.dungeon_floor ? `<span class="badge" style="color:#c084fc">DUNGEON</span>` : ''}${x && x.signature ? `<span class="badge" style="color:#55ffff">SIGNATUR</span>` : ''}</div></div></div>`;
     h += `<div class="cols"><div>${x ? tooltip(x) : ''}${infobox(x, id)}</div><div>`;
-    // Herkunft
-    const ob = obtain[id] || [];
-    const rec = recipeOf[id] || [];
-    h += `<h2 style="margin-top:0">${T('So bekommst du es', 'How to obtain')}</h2>`;
-    if (x && x.where) h += `<p class="mut" style="margin-top:0">${esc(N(x, 'where'))}${x.chance && x.chance !== x.where ? ` · <span class="dim">${esc(N(x, 'chance'))}</span>` : ''}</p>`;
-    if (ob.length) h += obtainTable(ob);
-    if (rec.length) h += rec.map(recipeBox).join('');
-    if (x && x.dungeon_floor) h += `<p class="mut">${T('Nur als Dungeon-Beute ab Etage ', 'Dungeon loot only, from floor ')}${x.dungeon_floor} (${T('Abschluss-Truhe', 'completion chest')}).</p>`;
-    if (!ob.length && !rec.length && !(x && (x.where || x.dungeon_floor))) h += `<div class="empty">${T('Keine eigene Herkunft – normales Minecraft.', 'No special source – regular Minecraft.')}</div>`;
+    // Herkunft: "Wo bekomme ich das?" (Rezepte, Drops, Shops, Belohnungen, Gebiete)
+    h += whereSection(id, x);
     // Set
     if (x && x.set) h += setBlock(x.set, id);
     // Verdichtung
@@ -296,6 +298,51 @@
     h += `</div></div>`;
     return h;
   });
+  // ------------------------------------------------------------------ Wo bekomme ich das?
+  const STATION = {
+    forge: ['Werkbank (/werkstatt oder jeder Werktisch) · Rezept in der Schmiede (/schmiede)', 'Workbench (/werkstatt or any crafting table) · recipe listed in the forge (/schmiede)', 'Werkbank', 'Workbench'],
+    workshop: ['Werkbank → Bauteile (/werkstatt oder jeder Werktisch)', 'Workbench → Parts (/werkstatt or any crafting table)', 'Werkbank → Bauteile', 'Workbench → Parts'],
+    compact: ['Verdichten in der Werkbank (/werkstatt) oder im Verdichter', 'Compacting in the workbench (/werkstatt) or a compactor', 'Verdichten', 'Compacting']
+  };
+  const stationLong = r => T(...(STATION[r.station] || [r.station, r.station]).slice(0, 2));
+  const stationShort = r => T(...(STATION[r.station] || [r.station, r.station, r.station, r.station]).slice(2, 4));
+  const howCat = s => (s.type === 'shop' ? 'shop' : s.type === 'reward' ? 'reward' : 'drop');
+  function whereSection(id, x, extra) {
+    const ob = obtain[id] || [];
+    const rec = recipeOf[id] || [];
+    const g = { drop: [], shop: [], reward: [] };
+    ob.forEach(o => g[howCat(o.s)].push(o));
+    const uniq = l => l.filter((v, i) => v && l.indexOf(v) === i);
+    const names = l => { const n = uniq(l.map(o => N(o.s))); return n.slice(0, 4).join(', ') + (n.length > 4 ? ' +' + (n.length - 4) : ''); };
+    const sum = [];
+    if (rec.length) sum.push(`<b>${T('Herstellen', 'Craft')}:</b> ${esc(uniq(rec.map(stationShort)).join(', '))}`);
+    if (g.drop.length) sum.push(`<b>${T('Fund/Drop', 'Find/drop')}:</b> ${esc(names(g.drop))}`);
+    if (g.shop.length) sum.push(`<b>Shop:</b> ${esc(names(g.shop))}`);
+    if (g.reward.length) sum.push(`<b>${T('Belohnung', 'Reward')}:</b> ${esc(names(g.reward))}`);
+    if (x && x.dungeon_floor) sum.push(`<b>Dungeon:</b> ${T('ab Etage ', 'from floor ')}${x.dungeon_floor}`);
+    let h = `<h2 id="wo" style="margin-top:0">${T('Wo bekomme ich das?', 'Where to get it')}</h2>${extra || ''}`;
+    if (sum.length) h += `<div class="box howsum">${sum.join('<span class="dim"> · </span>')}</div>`;
+    if (x && x.where) h += `<p class="mut">${esc(N(x, 'where'))}${x.chance && x.chance !== x.where ? ` · <span class="dim">${esc(N(x, 'chance'))}</span>` : ''}</p>`;
+    if (rec.length) h += `<h3>${T('Herstellen', 'Crafting')}</h3>` + rec.map(recipeBox).join('');
+    if (g.drop.length) h += `<h3>${T('Funde & Drops', 'Finds & drops')} <small class="dim">(${g.drop.length})</small></h3>` + obtainTable(g.drop);
+    if (g.shop.length) h += `<h3>${T('Shops & Tausch', 'Shops & trading')}</h3>` + obtainTable(g.shop);
+    if (g.reward.length) h += `<h3>${T('Belohnungen', 'Rewards')}</h3>` + obtainTable(g.reward);
+    if (x && x.dungeon_floor) h += `<p class="mut">${T('Nur als Dungeon-Beute ab Etage ', 'Dungeon loot only, from floor ')}${x.dungeon_floor} (${T('Abschluss-Truhe', 'completion chest')}).</p>`;
+    if (!ob.length && !rec.length && !(x && (x.where || x.dungeon_floor)) && !extra) h += `<div class="empty">${T('Keine eigene Herkunft – normales Minecraft (abbauen, craften, Mobs, Handel).', 'No special source – regular Minecraft (mining, crafting, mobs, trading).')}</div>`;
+    return h;
+  }
+  function ultraPage(id) {
+    const u = ultraById(id.slice(6));
+    if (!u) return `<div class="empty">${T('Ultra nicht gefunden: ', 'Ultra not found: ')}${esc(id)}</div>`;
+    const book = (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon;
+    let h = `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › <a href="#/s/enchants">${T('Verzauberungen', 'Enchanting')}</a></div>`;
+    h += `<div class="head"><div class="big glint">${img(book)}</div><div><h1 style="color:#ff55ff">${esc(N(u))}</h1><div class="badges"><span class="badge" style="color:#ff55ff">ULTRA</span><span class="badge g">${esc(N(u, 'for').toUpperCase())}</span><span class="badge g">MAX ${roman(u.max)}</span></div></div></div>`;
+    h += `<div class="cols"><div><div class="wrap" style="margin-top:4px"><table class="tbl"><tr><th>${T('Stufe', 'Level')}</th><th>${T('Wirkung', 'Effect')}</th></tr>${(u.levels || []).map(l => `<tr><td>${roman(l.level)}</td><td>${esc(N(l, 'effect'))}</td></tr>`).join('')}</table></div>
+      <p class="note"><a href="#/s/enchants">${T('Alle Ultras und Kosten', 'All ultras and costs')} ›</a></p></div><div>`;
+    const n = ultraList().length;
+    h += whereSection(id, null, `<p class="mut" style="margin-top:0">${T('Ultra-Bücher sind zufällig: jede Quelle eines Ultra-Buchs gibt eine von ' + n + ' Ultras – diese hier mit 1 zu ' + n + '. Auftragen: /menu → Ausrüstung → Verzaubern.', 'Ultra books are random: every ultra book source gives one of ' + n + ' ultras – this one with 1 in ' + n + '. Apply: /menu → Gear → Enchanting.')}</p>`);
+    return h + '</div></div>';
+  }
   function infobox(x, id) {
     if (!x) { const v = vanilla[id]; return v ? `<table class="info" style="margin-top:16px"><tr><td>ID</td><td><code>${esc(v.mat)}</code></td></tr></table>` : ''; }
     const rows = [];
@@ -321,7 +368,7 @@
       <td>${amount(d)}</td><td>${chance(d)}</td></tr>`).join('')}${more > 0 ? `<tr class="showmore"><td colspan="3"><span class="chip" data-more="1">${T('Alle ' + ob.length + ' Quellen anzeigen', 'Show all ' + ob.length + ' sources')}</span></td></tr>` : ''}</table></div>`;
   }
   function recipeBox(r) {
-    const st = r.station === 'compact' ? T('Verdichten (Werkbank oder Verdichter)', 'Compacting (crafting table or compactor)') : T('Schmiede', 'Forge') + ' · /schmiede';
+    const st = stationLong(r);
     return `<div class="recipe"><div class="ings">${r.ingredients.map(i => link(i.ref, i.amount)).join('')}</div><span class="arrow">➜</span>${link(r.result, 1)}
       <div class="req">${esc(st)}${r.skill ? ' · ' + T('braucht ', 'needs ') + `<b>${esc(r.skill)} ${r.level}</b>` : ''}${r.keeps_enchants ? ' · ' + T('Verzauberungen bleiben erhalten', 'enchantments are kept') : ''}</div></div>`;
   }
@@ -498,8 +545,10 @@
   let INDEX = null;
   function buildIndex() {
     const l = [];
-    const add = (o) => { o.n = norm(o.title + ' ' + (o.title2 || '')); o.w = (o.n + ' ' + norm((o.tags || []).join(' '))).split(/\s+/).filter(Boolean); l.push(o); };
-    Object.values(items).forEach(x => add({ k: T(...TYPE[itemType(x)] || ['Item', 'Item']), title: N(x), title2: en() ? x.name : x.name_en, href: '#/i/' + encodeURIComponent(x.id), icon: x.icon, color: (rar[x.rarity] || {}).color, ref: x.id, tags: [x.id.split(':')[1], x.skill, x.set].filter(Boolean), boost: 3 }));
+    const add = (o) => { o.n = norm(o.title + ' ' + (o.title2 || '')); o.w = (o.n + ' ' + norm((o.tags || []).join(' '))).split(/\s+/).filter(Boolean); o.w2 = norm(o.find || '').split(/\s+/).filter(w => w.length > 2); l.push(o); };
+    Object.values(items).forEach(x => add({ k: T(...TYPE[itemType(x)] || ['Item', 'Item']), title: N(x), title2: en() ? x.name : x.name_en, href: '#/i/' + encodeURIComponent(x.id), icon: x.icon, color: (rar[x.rarity] || {}).color, ref: x.id, tags: [x.id.split(':')[1], x.skill, x.set].filter(Boolean), find: x.find, boost: 3 }));
+    petList().filter(p => (W.pets.pets || []).includes(p)).forEach(p => add({ k: T('Haustier', 'Pet'), title: N(p), title2: en() ? p.name : p.name_en, href: '#/pet/' + p.id, icon: p.img, tags: [p.id, 'pet', 'haustier'], find: p.find, boost: 2 }));
+    ultraList().forEach(u => add({ k: 'Ultra', title: N(u), title2: en() ? u.name : u.name_en, href: '#/i/ultra:' + u.id, icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, color: '#ff55ff', tags: [u.id, 'ultra'], find: u.find, boost: 2 }));
     Object.values(vanilla).filter(v => !v.x).forEach(v => add({ k: 'Vanilla', title: N(v), title2: en() ? v.name : v.name_en, href: '#/i/' + encodeURIComponent(v.id), icon: v.icon, ref: v.id, tags: [v.mat], boost: 0 }));
     mobs.forEach(m => add({ k: 'Mob', title: N(m), title2: en() ? m.name : m.name_en, href: '#/mob/' + m.id, icon: m.img, tags: [m.id], boost: 2 }));
     bosses.forEach(b => add({ k: 'Boss', title: N(b), title2: en() ? b.name : b.name_en, href: '#/boss/' + b.id, icon: b.img, tags: ['boss', b.id], boost: 3 }));
@@ -538,6 +587,7 @@
             else if (a.length >= 3 && w.includes(a)) best = Math.max(best, 22);
             else if (a.length >= 4 && lev(a, w.slice(0, a.length + 1)) <= (a.length > 6 ? 2 : 1)) best = Math.max(best, 14);
           }
+          if (!best && a.length >= 3) for (const w of o.w2 || []) { if (w === a) best = Math.max(best, 12); else if (w.startsWith(a)) best = Math.max(best, 9); }   // Fundort/Quelle (schwächer als der Name)
         }
         if (!best) { ok = false; break; }
         score += best;
@@ -609,6 +659,6 @@
   document.documentElement.lang = L;
   qEl.placeholder = (innerWidth < 760 ? T('Suchen …', 'Search …') : T('Suche nach Items, Mobs, Bossen, Gebieten …', 'Search items, mobs, bosses, areas …'));
   window.addEventListener('hashchange', () => { tip.hidden = true; render(); });
-  window.PGW = { SYS, W, T, N, esc, img, inlineRef, link, dropTable, chance, amount, roman, num, generic, sources, items, label, recipeBox, card, render };
+  window.PGW = { SYS, W, T, N, esc, img, inlineRef, link, dropTable, chance, amount, roman, num, generic, sources, items, label, recipeBox, card, render, whereSection, obtain };
   document.addEventListener('DOMContentLoaded', () => { nav(); render(); });
 })();
