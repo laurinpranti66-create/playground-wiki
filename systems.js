@@ -40,7 +40,7 @@
       [T('Diamant/Schutt wächst nach', 'Diamond/debris respawn'), d.ore_rules.diamond_debris_respawn_s + ' s'], [T('Kernstaub-Chance', 'Core dust chance'), num(d.ore_rules.kernstaub_chance_pct) + ' %'],
       [T('Schatz-Chance', 'Treasure chance'), num(d.ore_rules.treasure_chance_pct) + ' %'], [T('Kernerz in S4', 'Core ore in S4'), num(d.ore_rules.core_ore_s4_pct) + ' %'],
       [T('Wächter nach', 'Guardian after'), d.ore_rules.guardian_after_ores + ' ' + T('Erzen', 'ores')]]));
-    if ((d.pickaxes || []).length) h += `<h2>${T('Spitzhacken', 'Pickaxes')}</h2>` + tbl([T('Spitzhacke', 'Pickaxe'), T('Abbau-Kraft', 'Mining power'), T('Tempo', 'Speed')], d.pickaxes.map(p => [inlineRef(p.ref), p.power, num(p.speed)]));
+    if ((d.pickaxes || []).length) h += `<h2>${T('Spitzhacken & Bohrer', 'Pickaxes & drills')}</h2>` + tbl([T('Werkzeug', 'Tool'), T('Abbau-Kraft', 'Mining power'), T('Tempo', 'Speed')], d.pickaxes.map(p => [inlineRef(p.ref), p.power, num(p.speed)]));
     if ((d.guardians || []).length) h += `<h2>${T('Schicht-Wächter', 'Layer guardians')}</h2>` + tbl([T('Wächter', 'Guardian'), T('Schicht', 'Layer'), 'Level', T('Leben', 'HP'), T('Schaden', 'Damage'), T('Erscheint', 'Spawns')],
       d.guardians.map(g => [ent(g.entity) + ' <b>' + tx(g) + '</b>', esc(g.layer.toUpperCase()), g.level, num(g.hp, 0), num(g.damage, 0), tx(g, 'spawn')]));
     h += orders(d.orders) + talents(d.talents);
