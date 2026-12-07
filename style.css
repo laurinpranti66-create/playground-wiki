@@ -23,6 +23,10 @@ code, kbd { font-family: var(--mc); font-size: 12.5px; background: var(--bg3); b
   background: rgba(15, 17, 23, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 2px; font-weight: 800; font-size: 20px; letter-spacing: .01em; white-space: nowrap; text-decoration: none !important; }
 .brand-logo { width: 30px; height: 30px; margin-right: 8px; border-radius: 6px; }
+.brand-text { height: 22px; width: auto; image-rendering: pixelated; margin-right: 2px; }
+.hero-title { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hero-text-logo { height: 56px; width: auto; image-rendering: pixelated; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45)); }
+@media (max-width: 760px) { .hero-text-logo { height: 36px; } .brand-text { height: 16px; } }
 .b1 { color: #55ff55; } .b2 { color: #55ffff; } .b3 { color: var(--text); font-weight: 600; margin-left: 6px; }
 .menu-btn { display: none; background: none; border: 0; color: var(--text); font-size: 22px; cursor: pointer; }
 .search { position: relative; flex: 1; max-width: 640px; margin: 0 auto; }
