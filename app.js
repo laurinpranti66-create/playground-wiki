@@ -283,7 +283,9 @@
     if (x && x.kind === 'compacted') {
       const chain = [];
       let c = x; while (c && c.from) { chain.unshift(c.from); c = items[c.from]; }
-      h += `<h2>${T('Verdichtung', 'Compaction')}</h2><p class="mut">1× ${esc(N(x))} = ${num(x.raw_total, 0)}× ${esc(ref(chain[0] || x.from).name)}</p>`;
+      let root = x; while (root && items[root.from]) root = items[root.from];
+      const base = root && root.fish_spot ? T('Fische – ', 'fish – ') + T(root.where, root.where_en || root.where) : ref(chain[0] || x.from).name;   // Gebiets-Fang: jede Art zaehlt
+      h += `<h2>${T('Verdichtung', 'Compaction')}</h2><p class="mut">1× ${esc(N(x))} = ${num(x.raw_total, 0)}× ${esc(base)}</p>`;
     }
     const childs = Object.values(items).filter(c => c.from === id);
     if (childs.length) h += `<h2>${T('Verdichtet zu', 'Compacts into')}</h2><div class="grid">${childs.map(card).join('')}</div>`;
@@ -430,7 +432,7 @@
   function recipeBox(r) {
     const st = stationLong(r);
     return `<div class="recipe"><div class="ings">${r.ingredients.map(i => link(i.ref, i.amount)).join('')}</div><span class="arrow">➜</span>${link(r.result, 1)}
-      <div class="req">${esc(st)}${r.skill ? ' · ' + T('braucht ', 'needs ') + `<b>${esc(r.skill)} ${r.level}</b>` : ''}${r.keeps_enchants ? ' · ' + T('Verzauberungen bleiben erhalten', 'enchantments are kept') : ''}</div></div>`;
+      <div class="req">${esc(st)}${r.skill ? ' · ' + T('braucht ', 'needs ') + `<b>${esc(r.skill)} ${r.level}</b>` : ''}${r.keeps_enchants ? ' · ' + T('Verzauberungen bleiben erhalten', 'enchantments are kept') : ''}${r.note ? ' · ' + esc(T(r.note, r.note_en || r.note)) : ''}</div></div>`;
   }
   function setBlock(setId, self) {
     const pieces = Object.values(items).filter(x => x.set === setId);
