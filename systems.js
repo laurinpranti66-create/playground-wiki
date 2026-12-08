@@ -157,6 +157,10 @@
       (d.floors || []).map(f => [`<b>${tx(f)}</b>`, tx(f, 'theme_name'), esc(f.stage_roman || roman(f.stage)), f.mob_level, f.boss ? `<b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b>` : '', tx(f, 'requires'),
         num(f.target_minutes_party4) + ' min (4) / ' + num(f.target_minutes_solo) + ' min (1)']));
     h += `<h2>${T('Bosse & Taktik', 'Bosses & tactics')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${(d.floors || []).filter(f => f.boss).map(f => `<div class="box"><div class="stype">${tx(f)}</div><b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b><p class="note" style="margin-bottom:0">${tx(f.boss, 'hint')}</p></div>`).join('')}</div>`;
+    if (d.boss_cinema) h += `<p class="note">🎬 ${tx(d.boss_cinema, 'desc')}</p>`;
+    const sp = (d.room_types || []).filter(r => r.special);
+    if (sp.length) h += `<h2>${T('Sonder-Räume', 'Special rooms')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${sp.map(r => `<div class="box"><b>${tx(r)}</b><p class="note" style="margin-bottom:0">${tx(r, 'desc')}</p></div>`).join('')}</div>`;
+    if (d.treasure_goblin) h += `<p class="note">💰 <b>${T('Schatzgoblin', 'Treasure goblin')}</b> (${num(d.treasure_goblin.chance_pct)} %, ${num(d.treasure_goblin.seconds)} s): ${tx(d.treasure_goblin, 'desc')}</p>`;
     (d.floors || []).forEach(f => {
       if (!(f.mobs || []).length) return;
       h += `<h3>${tx(f)} · Mobs</h3><div class="kv">${f.mobs.map(m => `<span>${ent(m.entity)} ${tx(m)} <b>${num(m.pct)} %</b></span>`).join('')}${f.gatekeeper ? `<span>${T('Torwächter', 'Gatekeeper')}: <b>${tx(f, 'gatekeeper')}</b></span>` : ''}${f.miniboss ? `<span>Miniboss: <b>${tx(f, 'miniboss')}</b></span>` : ''}<span>${T('Mutation', 'Mutation')}: <b>${num(f.mutation_chance_pct)} %</b></span></div>`;
