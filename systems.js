@@ -158,6 +158,7 @@
         num(f.target_minutes_party4) + ' min (4) / ' + num(f.target_minutes_solo) + ' min (1)']));
     h += `<h2>${T('Bosse & Taktik', 'Bosses & tactics')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${(d.floors || []).filter(f => f.boss).map(f => `<div class="box"><div class="stype">${tx(f)}</div><b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b><p class="note" style="margin-bottom:0">${tx(f.boss, 'hint')}</p></div>`).join('')}</div>`;
     if (d.boss_cinema) h += `<p class="note">🎬 ${tx(d.boss_cinema, 'desc')}</p>`;
+    if (d.boss_events) h += `<p class="note">⚡ ${tx(d.boss_events, 'desc')}</p>`;
     const sp = (d.room_types || []).filter(r => r.special);
     if (sp.length) h += `<h2>${T('Sonder-Räume', 'Special rooms')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${sp.map(r => `<div class="box"><b>${tx(r)}</b><p class="note" style="margin-bottom:0">${tx(r, 'desc')}</p></div>`).join('')}</div>`;
     if (d.treasure_goblin) h += `<p class="note">💰 <b>${T('Schatzgoblin', 'Treasure goblin')}</b> (${num(d.treasure_goblin.chance_pct)} %, ${num(d.treasure_goblin.seconds)} s): ${tx(d.treasure_goblin, 'desc')}</p>`;
