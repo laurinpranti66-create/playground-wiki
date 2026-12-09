@@ -157,6 +157,7 @@
       (d.floors || []).map(f => [`<b>${tx(f)}</b>`, tx(f, 'theme_name'), esc(f.stage_roman || roman(f.stage)), f.mob_level, f.boss ? `<b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b>` : '', tx(f, 'requires'),
         num(f.target_minutes_party4) + ' min (4) / ' + num(f.target_minutes_solo) + ' min (1)']));
     h += `<h2>${T('Bosse & Taktik', 'Bosses & tactics')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${(d.floors || []).filter(f => f.boss).map(f => `<div class="box"><div class="stype">${tx(f)}</div><b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b><p class="note" style="margin-bottom:0">${tx(f.boss, 'hint')}</p></div>`).join('')}</div>`;
+    if (d.dungeon_flow) h += `<p class="note">🧭 ${tx(d.dungeon_flow, 'desc')}</p>`;
     if (d.boss_cinema) h += `<p class="note">🎬 ${tx(d.boss_cinema, 'desc')}</p>`;
     if (d.boss_events) h += `<p class="note">⚡ ${tx(d.boss_events, 'desc')}</p>`;
     const sp = (d.room_types || []).filter(r => r.special);
