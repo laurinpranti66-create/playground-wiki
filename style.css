@@ -214,3 +214,38 @@ details.src .wrap { background: var(--bg); }
 .tbl tr.sub td:first-child { padding-left: 34px; }
 .tbl tr.sub .sico { width: 20px; height: 20px; }
 .chip.sm { font-size: 11px; padding: 1px 7px; vertical-align: 1px; }
+
+/* ------------------------------------------------ Dungeons (Uebersicht, Grundlagen, Boss-Seiten) */
+.dhero { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 22px 24px; margin-bottom: 14px; border-radius: 16px; border: 1px solid var(--line);
+  background: radial-gradient(800px 260px at 0% 0%, rgba(187,102,255,.16), transparent 60%), radial-gradient(700px 260px at 100% 100%, rgba(255,74,106,.10), transparent 60%), var(--bg2); }
+.dhero-t { flex: 1 1 420px; } .dhero-t p { margin: 0 0 12px; color: var(--mut); max-width: 680px; }
+.dhero .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dhero-imgs { display: flex; gap: 6px; flex-wrap: wrap; } .dhero-imgs img { width: 36px; height: 36px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); transition: transform .12s; } .dhero-imgs a:hover img { transform: translateY(-3px) scale(1.08); }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.dcard { --bc: #888; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 14%, transparent), transparent 70%), var(--bg2);
+  border: 1px solid var(--line); border-left: 3px solid var(--bc); color: var(--text); text-decoration: none !important; transition: transform .12s, border-color .12s; min-width: 0; }
+.dcard:hover { transform: translateY(-2px); border-color: var(--bc); }
+.dcard .dimg { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 12px; background: rgba(0,0,0,.25); }
+.dcard .dimg img { width: 36px; height: 36px; }
+.dcard .t { min-width: 0; display: flex; flex-direction: column; } .dcard .t b { color: var(--bc); font-weight: 700; line-height: 1.3; }
+.dcard .t span:last-child { font-size: 12px; color: var(--mut); }
+.dcode { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+.dboss { --bc: #888; display: flex; gap: 20px; align-items: center; padding: 20px 22px; margin-bottom: 8px; border-radius: 16px; border: 1px solid var(--line);
+  background: radial-gradient(700px 240px at 0% 0%, color-mix(in srgb, var(--bc) 22%, transparent), transparent 65%), var(--bg2); }
+.dboss .big { width: 96px; height: 96px; flex: none; display: grid; place-items: center; border-radius: 18px; background: rgba(0,0,0,.3); border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); }
+.dboss .big img { width: 72px; height: 72px; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--bc) 50%, transparent)); }
+.dboss h1 { margin: 2px 0 0; text-shadow: 0 0 24px color-mix(in srgb, var(--bc) 35%, transparent); }
+.dsub { color: var(--mut); font-style: italic; margin-bottom: 8px; }
+.dstory p { margin: 6px 0 0; } .dfilm { font-size: 17px; display: block; margin-top: 4px; }
+.dexplain { background: #000; border-radius: 12px; padding: 18px 16px; text-align: center; font: 700 15px/1.9 var(--mc); letter-spacing: .04em; text-transform: uppercase; color: #f2eee6; border: 1px solid var(--line2); }
+.dexplain div:first-child { color: #ffd54a; }
+.dphases { display: grid; gap: 8px; }
+.dph { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; }
+.dph-n { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; font: 700 13px var(--mc); color: #000; background: var(--gold); }
+.dl { margin: 6px 0 0; padding-left: 18px; } .dl li { margin: 4px 0; }
+.dquote { font-style: italic; color: var(--mut); border-left: 3px solid var(--line2); padding-left: 10px; }
+.dcardline { margin-top: 8px; font: 700 12.5px var(--mc); letter-spacing: .05em; color: var(--gold); }
+.dsec { display: flex; gap: 14px; align-items: flex-start; } .dsec h2 { margin-top: 22px; } .dsec p { margin: 0 0 8px; }
+.dsec-i { width: 40px; height: 40px; flex: none; margin-top: 22px; display: grid; place-items: center; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); } .dsec-i img { width: 28px; height: 28px; }
+.dnav { display: flex; justify-content: space-between; gap: 10px; margin-top: 30px; flex-wrap: wrap; }
+@media (max-width: 760px) { .dboss { flex-direction: column; align-items: flex-start; } .dgrid { grid-template-columns: 1fr; } .dsec-i { display: none; } }

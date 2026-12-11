@@ -37,6 +37,9 @@
   });
   const mobs = (W.mobs && W.mobs.bestiary) || [];
   const bosses = (W.mobs && W.mobs.bosses) || [];
+  // Dungeon-Bosse (F1–F7, M1–M7): Bild = ihre Trophaee bzw. ihr Meister-Splitter
+  const dBosses = (W.dungeons && W.dungeons.bosses) || [];
+  function dImg(b) { const l = (b && b.loot) || {}; const r = l.trophy || l.shard; return (r && items[r] && items[r].icon) || (vanilla['vanilla:WITHER_SKELETON_SKULL'] || {}).icon; }
   const zones = (W.mobs && W.mobs.zones) || [];
   const guide = W.guide || { categories: [], articles: [], synonyms: {} };
   const arts = {}; (guide.articles || []).forEach(a => (arts[a.id] = a));
@@ -511,7 +514,7 @@
   route(/^\/bosses$/, () => `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a></div><h1>${T('Bosse', 'Bosses')}</h1>
     <p class="mut">${T('Pfad-Bosse beschwörst du mit einem Beschwörungs-Item. Stufe wählen mit /bosse – höhere Stufen sind stärker und geben mehr Beute.', 'Path bosses are summoned with a summoning item. Choose the tier with /bosse – higher tiers are stronger and give more loot.')}</p>
     <div class="grid">${bosses.map(b => `<a class="card" href="#/boss/${b.id}">${img(b.img)}<span class="t"><b>${esc(N(b))}</b><span>${b.dungeon_only ? 'Dungeon' : esc(b.skill || '')}</span></span></a>`).join('')}</div>
-    ${W.dungeons ? `<p><a href="#/s/dungeons">${T('Dungeon-Bosse', 'Dungeon bosses')} ›</a></p>` : ''}`);
+    ${dBosses.length ? `<h2>${T('Dungeon-Bosse', 'Dungeon bosses')}</h2><div class="grid">${dBosses.map(b => `<a class="card" href="#/dungeon/${b.id}">${img(dImg(b))}<span class="t"><b style="color:${b.color}">${esc(N(b))}</b><span>${esc(b.code)} · ${esc(N(b, 'realm'))}</span></span></a>`).join('')}</div>` : W.dungeons ? `<p><a href="#/s/dungeons">${T('Dungeon-Bosse', 'Dungeon bosses')} ›</a></p>` : ''}`);
   route(/^\/boss\/(\w+)$/, id => {
     const b = bosses.find(b => b.id === id); if (!b) return '';
     const own = sources.filter(s => s.type === 'boss' && s.id === id);
@@ -548,6 +551,7 @@
   });
 
   route(/^\/pet\/(\w+)$/, id => (window.PGW_PET ? window.PGW_PET(id) : ''));
+  route(/^\/dungeon\/(\w+)$/, id => (window.PGW_DUNGEON ? window.PGW_DUNGEON(id) : ''));
 
   // Systeme (Plugin-Daten). Eigene Darstellungen in SYS, sonst generische Tabellen.
   const SYS = {};
@@ -613,6 +617,8 @@
     ultraList().forEach(u => add({ k: 'Ultra', title: N(u), title2: en() ? u.name : u.name_en, href: '#/i/ultra:' + u.id, icon: (vanilla['vanilla:ENCHANTED_BOOK'] || {}).icon, color: '#ff55ff', tags: [u.id, 'ultra'], find: u.find, boost: 2 }));
     Object.values(vanilla).filter(v => !v.x).forEach(v => add({ k: 'Vanilla', title: N(v), title2: en() ? v.name : v.name_en, href: '#/i/' + encodeURIComponent(v.id), icon: v.icon, ref: v.id, tags: [v.mat], boost: 0 }));
     mobs.forEach(m => add({ k: 'Mob', title: N(m), title2: en() ? m.name : m.name_en, href: '#/mob/' + m.id, icon: m.img, tags: [m.id], boost: 2 }));
+    dBosses.forEach(b => add({ k: T('Dungeon-Boss', 'Dungeon boss'), title: N(b), title2: (en() ? b.name : b.name_en) + ' ' + b.code + ' ' + N(b, 'realm'), href: '#/dungeon/' + b.id, icon: dImg(b), color: b.color, tags: ['boss', 'dungeon', b.id, b.model, N(b, 'title')], boost: 4 }));
+    if (dBosses.length) add({ k: 'Dungeons', title: T('Dungeon-Grundlagen', 'Dungeon basics'), title2: T('Dungeon basics', 'Dungeon-Grundlagen'), href: '#/dungeon/basics', icon: (vanilla['vanilla:TRIPWIRE_HOOK'] || {}).icon, tags: ['dungeon', 'party', 'gruppe', 'karte', 'map', 'wertung', 'score', 'bedrock', 'tod', 'death'], boost: 3 });
     bosses.forEach(b => add({ k: 'Boss', title: N(b), title2: en() ? b.name : b.name_en, href: '#/boss/' + b.id, icon: b.img, tags: ['boss', b.id], boost: 3 }));
     (guide.articles || []).forEach(a => add({ k: 'Guide', title: N(a, 'title'), title2: en() ? a.title : a.title_en, href: '#/a/' + a.id, icon: a.img, tags: a.tags || [], boost: 1 }));
     sources.forEach(s => { if (s.name) add({ k: T(...(STYPE[s.type] || [s.type, s.type])), title: N(s), title2: '', href: '#/src/' + s._i, tags: [s.id, s.plugin], boost: 0 }); });
@@ -721,6 +727,6 @@
   document.documentElement.lang = L;
   qEl.placeholder = (innerWidth < 760 ? T('Suchen …', 'Search …') : T('Suche nach Items, Mobs, Bossen, Gebieten …', 'Search items, mobs, bosses, areas …'));
   window.addEventListener('hashchange', () => { tip.hidden = true; render(); });
-  window.PGW = { SYS, W, T, N, esc, img, inlineRef, link, dropTable, chance, amount, roman, num, generic, sources, items, label, recipeBox, card, render, whereSection, obtain };
+  window.PGW = { SYS, W, T, N, esc, img, inlineRef, link, dropTable, chance, amount, roman, num, generic, sources, items, label, recipeBox, card, render, whereSection, obtain, dImg, vanilla };
   document.addEventListener('DOMContentLoaded', () => { nav(); render(); });
 })();

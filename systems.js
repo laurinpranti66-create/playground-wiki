@@ -150,30 +150,41 @@
   };
 
   // ------------------------------------------------------------------ Dungeons
+  // Uebersicht (#/s/dungeons), Grundlagen (#/dungeon/basics) und eine Seite je Boss (#/dungeon/f1 … m7). Daten: PGDungeons WikiData.
+  const dImg = b => (P.dImg ? P.dImg(b) : '');
+  const dName = b => `<b style="color:${b.color || 'inherit'}">${tx(b)}</b>`;
+  const dCard = b => `<a class="dcard" href="#/dungeon/${b.id}" style="--bc:${b.color || '#888'}"><span class="dimg">${img(dImg(b))}</span><span class="t">
+      <span class="dcode">${b.master ? T('Meister ', 'Master ') + roman(b.master_level) : T('Etage ', 'Floor ') + roman(b.floor)} · ${T('Stufe ', 'Tier ')}${esc(b.stage_roman || roman(b.stage))}</span>
+      <b>${tx(b)}</b><span>${tx(b, 'realm')}${b.film ? ' · „' + tx(b, 'film') + '“' : ''}</span></span></a>`;
+  const minSec = s => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' min' : s + ' s');
+  const ul = l => `<ul class="dl">${(l || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const arr = (o, f) => (T(o[f], o[f + '_en']) || []);
+  function scalingTable(s) {
+    if (!s || !(s.rows || []).length) return '';
+    return tbl([T('Spieler', 'Players'), T('Gegner-Anzahl', 'Enemy count'), T('Gegner-Leben', 'Enemy health'), T('Gegner-Schaden', 'Enemy damage'), T('Boss-Leben', 'Boss health'), T('Boss-Nahkampf', 'Boss melee'), T('Zielzeit', 'Target time'), T('Geld je Spieler', 'Money each')],
+      s.rows.map(r => [`<b>${r.players}</b>`, '×' + num(r.mob_count), '×' + num(r.mob_health), '×' + num(r.mob_damage != null ? r.mob_damage : r.mob_health), '×' + num(r.boss_health), '×' + num(r.boss_melee), '×' + num(r.target_time), '×' + num(r.money_each)])) + note(s, 'note');
+  }
+
   SYS.dungeons = d => {
-    let h = `<p class="mut">${T('Gruppen-Dungeons mit 7 Etagen und endlosen Meister-Etagen.', 'Party dungeons with 7 floors and endless master floors.')} ${cmdChip('/dungeon')}</p>`;
-    h += box(kv([[T('Gruppe', 'Party'), T('bis ', 'up to ') + d.max_party], [T('Zeitlimit', 'Time limit'), d.time_limit_minutes + ' min'], [T('Abklingzeit', 'Cooldown'), d.cooldown_minutes + ' min'], [T('Gruppen-Bonus (Geld)', 'Party bonus (money)'), '+' + num(d.party_money_bonus * 100) + ' % ' + T('pro Mitspieler', 'per member')]]));
-    h += `<h2>${T('Etagen', 'Floors')}</h2>` + tbl([T('Etage', 'Floor'), T('Thema', 'Theme'), T('Stufe', 'Tier'), 'Mob-Level', 'Boss', T('Voraussetzung', 'Requirement'), T('Zielzeit', 'Target time')],
-      (d.floors || []).map(f => [`<b>${tx(f)}</b>`, tx(f, 'theme_name'), esc(f.stage_roman || roman(f.stage)), f.mob_level, f.boss ? `<b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b>` : '', tx(f, 'requires'),
-        num(f.target_minutes_party4) + ' min (4) / ' + num(f.target_minutes_solo) + ' min (1)']));
-    h += `<h2>${T('Bosse & Taktik', 'Bosses & tactics')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${(d.floors || []).filter(f => f.boss).map(f => `<div class="box"><div class="stype">${tx(f)}</div><b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b><p class="note" style="margin-bottom:0">${tx(f.boss, 'hint')}</p></div>`).join('')}</div>`;
-    if (d.dungeon_flow) h += `<p class="note">🧭 ${tx(d.dungeon_flow, 'desc')}</p>`;
-    if (d.boss_cinema) h += `<p class="note">🎬 ${tx(d.boss_cinema, 'desc')}</p>`;
-    if (d.boss_events) h += `<p class="note">⚡ ${tx(d.boss_events, 'desc')}</p>`;
-    if (d.dungeon_sagas) h += `<p class="note">🎬 ${tx(d.dungeon_sagas, 'desc')}</p>`;
-    const sp = (d.room_types || []).filter(r => r.special);
-    if (sp.length) h += `<h2>${T('Sonder-Räume', 'Special rooms')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${sp.map(r => `<div class="box"><b>${tx(r)}</b><p class="note" style="margin-bottom:0">${tx(r, 'desc')}</p></div>`).join('')}</div>`;
-    if (d.treasure_goblin) h += `<p class="note">💰 <b>${T('Schatzgoblin', 'Treasure goblin')}</b> (${num(d.treasure_goblin.chance_pct)} %, ${num(d.treasure_goblin.seconds)} s): ${tx(d.treasure_goblin, 'desc')}</p>`;
-    (d.floors || []).forEach(f => {
-      if (!(f.mobs || []).length) return;
-      h += `<h3>${tx(f)} · Mobs</h3><div class="kv">${f.mobs.map(m => `<span>${ent(m.entity)} ${tx(m)} <b>${num(m.pct)} %</b></span>`).join('')}${f.gatekeeper ? `<span>${T('Torwächter', 'Gatekeeper')}: <b>${tx(f, 'gatekeeper')}</b></span>` : ''}${f.miniboss ? `<span>Miniboss: <b>${tx(f, 'miniboss')}</b></span>` : ''}<span>${T('Mutation', 'Mutation')}: <b>${num(f.mutation_chance_pct)} %</b></span></div>`;
-    });
+    const bosses = d.bosses || [], fl = bosses.filter(b => !b.master), ms = bosses.filter(b => b.master);
+    let h = `<div class="dhero"><div class="dhero-t"><p>${T('Gruppen-Dungeons für 1–' + d.max_party + ' Spieler: 7 Etagen mit je eigenem Boss, danach 7 Meister-Etagen und endlose Meister-Stufen. Jede Etage hat ihren eigenen Film, eigene Räume, einen Boss mit eigener Mechanik und eine eigene Trophäe.',
+      'Party dungeons for 1–' + d.max_party + ' players: 7 floors, each with its own boss, then 7 master floors and endless master tiers. Every floor has its own film, its own rooms, a boss with its own mechanic and its own trophy.')}</p>
+      <div class="btns">${cmdChip('/dungeon')} <a class="chip on" href="#/dungeon/basics">📘 ${T('Grundlagen: so funktioniert ein Dungeon', 'Basics: how a dungeon works')}</a></div></div>
+      <div class="dhero-imgs">${bosses.slice(0, 7).map(b => `<a href="#/dungeon/${b.id}" title="${esc(N(b))}">${img(dImg(b))}</a>`).join('')}</div></div>`;
+    h += box(kv([[T('Gruppe', 'Party'), T('1–', '1–') + d.max_party + ' ' + T('Spieler', 'players')], [T('Zeitlimit', 'Time limit'), d.time_limit_minutes + ' min'],
+      [T('Abklingzeit', 'Cooldown'), d.cooldown_minutes > 0 ? d.cooldown_minutes + ' min ' + T('(nach einem Sieg, nur diese Etage)', '(after a win, that floor only)') : `<a href="#/dungeon/basics">${T('siehe Grundlagen', 'see basics')}</a>`],
+      [T('Gruppen-Bonus (Geld)', 'Party bonus (money)'), '+' + num(d.party_money_bonus * 100) + ' % ' + T('pro Mitspieler', 'per member')]]));
+    if (fl.length) h += `<h2>${T('Die 7 Etagen', 'The 7 floors')}</h2><div class="dgrid">${fl.map(dCard).join('')}</div>`;
+    if (ms.length) h += `<h2>${T('Die Meister-Etagen', 'The master floors')}</h2><p class="mut">${tx(d.master || {}, 'info')}</p><p class="note"><b>${T('Voraussetzung', 'Requirement')}:</b> ${tx(d.master || {}, 'requires')}</p><div class="dgrid">${ms.map(dCard).join('')}</div>`;
+    h += `<h2>${T('Übersicht', 'Overview')}</h2>` + tbl([T('Etage', 'Floor'), T('Thema', 'Theme'), T('Stufe', 'Tier'), 'Mob-Level', 'Boss', T('Voraussetzung', 'Requirement'), T('Zielzeit', 'Target time')],
+      (d.floors || []).map(f => { const b = fl.find(x => x.floor === f.floor); return [`<b>${tx(f)}</b>`, tx(f, 'theme_name'), esc(f.stage_roman || roman(f.stage)), f.mob_level,
+        b ? `<a href="#/dungeon/${b.id}">${dName(b)}</a>` : f.boss ? `<b style="color:${f.boss.color || 'inherit'}">${tx(f.boss)}</b>` : '', tx(f, 'requires'),
+        num(f.target_minutes_party4) + ' min (4) / ' + num(f.target_minutes_solo) + ' min (1)']; }));
     const m = d.master;
-    if (m) {
-      h += `<h2>${T('Meister-Etagen', 'Master floors')}</h2><p class="mut">${tx(m, 'info')}</p><p><b>${T('Voraussetzung', 'Requirement')}:</b> ${tx(m, 'requires')}</p>`;
-      if ((m.levels || []).length) h += tbl([T('Meister-Stufe', 'Master tier'), T('Stufe', 'Tier'), 'Mob-Level', inlineRef('mat:master_essence'), T('Mutation', 'Mutation')], m.levels.map(l => [`<b>${tx(l)}</b>`, esc(l.stage_roman || roman(l.stage)), l.mob_level, l.master_essence, pct(l.mutation_chance_pct)])) + note(m, 'levels_note');
-      if ((m.possible_bosses || []).length) h += `<p class="mut">${T('Möglicher Boss', 'Possible boss')}: ${m.possible_bosses.map(b => `<b style="color:${b.color || 'inherit'}">${tx(b)}</b> ${pct(b.chance_pct)}`).join(' · ')}</p>`;
-    }
+    if (m && (m.levels || []).length) h += `<h3>${T('Meister-Stufen', 'Master tiers')}</h3>` + tbl([T('Meister-Stufe', 'Master tier'), T('Thema', 'Theme'), T('Stufe', 'Tier'), 'Mob-Level', T('Treffer je Gegner', 'Hits per enemy'), T('Gegner-Schaden', 'Enemy damage'), inlineRef('mat:master_essence'), T('Mutation', 'Mutation')],
+      m.levels.map(l => [`<b>${tx(l)}</b>`, tx(l, 'theme_name'), esc(l.stage_roman || roman(l.stage)), l.mob_level, l.mob_hits_x ? '×' + num(l.mob_hits_x) : '', l.mob_damage_x ? '×' + num(l.mob_damage_x) : '', l.master_essence, pct(l.mutation_chance_pct)]))
+      + `<p class="note">${T('Treffer und Schaden gemessen an passender Ausrüstung, verglichen mit einem Gegner auf Etage 7 (dort ~5 Treffer bis zum Kill, ~8 % Leben je Treffer).', 'Hits and damage measured with matching gear, compared to an enemy on floor 7 (there ~5 hits to kill, ~8 % health per hit).')}</p>` + note(m, 'levels_note');
+    if (d.scaling) h += `<h2>${T('Gruppe & Schwierigkeit', 'Party & difficulty')}</h2><p class="mut">${T('Jeder weitere Spieler macht den Dungeon stärker – Werte gegenüber einem Solo-Lauf:', 'Every extra player makes the dungeon stronger – values compared to a solo run:')}</p>` + scalingTable(d.scaling);
     const g = d.grading;
     if (g) {
       h += `<h2>${T('Bewertung', 'Grading')}</h2>` + tbl([T('Teil', 'Part'), T('Punkte', 'Points'), T('So gibt es Punkte', 'How to score')], (g.parts || []).map(p => [`<b>${tx(p)}</b>`, p.max, tx(p, 'how')]));
@@ -182,9 +193,89 @@
     }
     if ((d.classes || []).length) h += `<h2>${T('Klassen', 'Classes')}</h2>` + tbl([T('Klasse', 'Class'), T('Passiv', 'Passive'), T('Fähigkeit', 'Ability'), T('Abklingzeit', 'Cooldown')],
       d.classes.map(c => [vimg(c.icon) + ' <b>' + tx(c) + '</b>', tx(c, 'passive'), `<b>${tx(c, 'ability')}</b><div class="note">${tx(c, 'ability_info')}</div>`, c.cooldown_s ? c.cooldown_s + ' s' : ''])) + `<p class="note">${T('Fähigkeit auslösen', 'Use ability')}: ${tx(d, 'class_ability_key')}</p>`;
+    const sp = (d.room_types || []).filter(r => r.special);
+    if (sp.length) h += `<h2>${T('Sonder-Räume', 'Special rooms')}</h2><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${sp.map(r => `<div class="box"><b>${tx(r)}</b><p class="note" style="margin-bottom:0">${tx(r, 'desc')}</p></div>`).join('')}</div>`;
+    if (d.treasure_goblin) h += `<p class="note">💰 <b>${T('Schatzgoblin', 'Treasure goblin')}</b> (${num(d.treasure_goblin.chance_pct)} %, ${num(d.treasure_goblin.seconds)} s): ${tx(d.treasure_goblin, 'desc')}</p>`;
     if ((d.mutations || []).length) h += `<h2>${T('Mutationen', 'Mutations')}</h2><div class="kv">${d.mutations.map(x => `<span style="color:${x.color || 'inherit'}">● <b>${tx(x)}</b>${x.desc ? ' – ' + tx(x, 'desc') : ''}</span>`).join('')}</div>`;
+    const withMobs = (d.floors || []).filter(f => (f.mobs || []).length);
+    if (withMobs.length) h += `<h2>${T('Gegner je Etage', 'Enemies per floor')}</h2>` + withMobs.map(f => `<details class="src"><summary><b>${tx(f)}</b> <span class="mut">${tx(f, 'theme_name')}</span></summary><div class="sbody"><div class="kv">${f.mobs.map(x => `<span>${ent(x.entity)} ${tx(x)} <b>${num(x.pct)} %</b></span>`).join('')}${f.gatekeeper ? `<span>${T('Torwächter', 'Gatekeeper')}: <b>${tx(f, 'gatekeeper')}</b></span>` : ''}${f.miniboss ? `<span>Miniboss: <b>${tx(f, 'miniboss')}</b></span>` : ''}<span>${T('Mutation', 'Mutation')}: <b>${num(f.mutation_chance_pct)} %</b></span></div></div></details>`).join('');
+    const extra = [['🎬', d.dungeon_sagas], ['🧭', d.dungeon_flow], ['🎥', d.boss_cinema], ['⚡', d.boss_events]].filter(x => x[1]);
+    if (extra.length) h += `<h2>${T('Kino, Arenen & Ereignisse', 'Cinema, arenas & events')}</h2>` + extra.map(([i, o]) => `<p class="note">${i} ${tx(o, 'desc')}</p>`).join('');
     return h;
   };
+
+  // ---- Grundlagen
+  function dungeonBasics() {
+    const d = W.dungeons || {};
+    let h = `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › <a href="#/s/dungeons">Dungeons</a></div><h1>${T('Dungeon-Grundlagen', 'Dungeon basics')}</h1>
+      <p class="mut">${T('Alles, was du vor deinem ersten Lauf wissen musst – kurz und der Reihe nach.', 'Everything you need to know before your first run – short and in order.')}</p>
+      <div class="toolbar">${(d.basics || []).map(s => `<a class="chip" href="#/dungeon/basics" data-jump="db-${s.id}">${tx(s, 'title')}</a>`).join('')}</div>`;
+    (d.basics || []).forEach(s => {
+      h += `<div class="dsec" id="db-${s.id}"><div class="dsec-i">${s.img ? img(s.img) : vimg(s.icon)}</div><div><h2>${tx(s, 'title')}</h2><p>${tx(s, 'text')}</p>`;
+      if (s.id === 'rooms') {
+        const sp = (d.room_types || []).filter(r => r.special);
+        if (sp.length) h += `<div class="kv">${sp.map(r => `<span>● <b>${tx(r)}</b></span>`).join('')}</div><p class="note">${T('Sonder-Räume erklärt auf der', 'Special rooms are explained on the')} <a href="#/s/dungeons">${T('Dungeon-Seite', 'dungeon page')}</a>.</p>`;
+      }
+      if (s.id === 'score' && d.grading) h += tbl([T('Teil', 'Part'), T('Punkte', 'Points'), T('So gibt es Punkte', 'How to score')], (d.grading.parts || []).map(p => [`<b>${tx(p)}</b>`, p.max, tx(p, 'how')]));
+      if (s.id === 'flow' && d.scaling) h += `<h3>${T('Mehr Spieler = stärkere Gegner', 'More players = stronger enemies')}</h3>` + scalingTable(d.scaling);
+      h += `</div></div>`;
+    });
+    const bosses = d.bosses || [];
+    if (bosses.length) h += `<h2>${T('Alle Bosse', 'All bosses')}</h2><div class="dgrid">${bosses.map(dCard).join('')}</div>`;
+    return h;
+  }
+
+  // ---- Boss-Seite
+  window.PGW_DUNGEON = id => {
+    if (id === 'basics') return dungeonBasics();
+    const d = W.dungeons || {}, all = d.bosses || [], i = all.findIndex(b => b.id === id), b = all[i];
+    if (!b) return '';
+    const prev = all[i - 1], next = all[i + 1], loot = b.loot || {};
+    let h = `<div class="crumbs"><a href="#/">${T('Start', 'Home')}</a> › <a href="#/s/dungeons">Dungeons</a> › ${esc(b.master ? T('Meister-Etage ', 'Master Floor ') + b.master_level : T('Etage ', 'Floor ') + b.floor)}</div>
+      <div class="dboss" style="--bc:${b.color || '#888'}"><div class="big">${img(dImg(b))}</div><div>
+        <div class="dcode">${b.master ? T('Meister-Etage ', 'Master Floor ') + roman(b.master_level) : T('Etage ', 'Floor ') + roman(b.floor)} · ${tx(b, 'realm')}</div>
+        <h1 style="color:${b.color}">${tx(b)}</h1><div class="dsub">${tx(b, 'title')}</div>
+        <div class="badges"><span class="badge g">${T('STUFE', 'TIER')} ${esc(b.stage_roman || roman(b.stage))}</span><span class="badge g">${T('MOB-LEVEL', 'MOB LEVEL')} ${b.mob_level}</span><span class="badge g">${b.phases_total} ${T('PHASEN', 'PHASES')}</span><span class="badge g">${tx(b, 'theme_name').toUpperCase()}</span></div>
+      </div></div>`;
+    // Geschichte
+    h += `<h2>${T('Die Geschichte', 'The story')}</h2><div class="box dstory">${b.film ? `<div class="stype">🎬 ${T('Start-Film', 'Start film')}</div><b class="dfilm">„${tx(b, 'film')}“</b>` : `<div class="stype">🎬 ${T('Start-Film', 'Start film')} · ${tx(b, 'realm')}</div>`}<p>${tx(b, 'story')}</p></div>`;
+    // Kampf
+    const ex = arr(b, 'explain');
+    h += `<h2>${T('Der Kampf', 'The fight')}</h2><div class="two"><div>${ex.length ? `<div class="dexplain">${ex.map(l => `<div>${esc(l)}</div>`).join('')}</div><p class="note">${T('So erklärt das Spiel den Kampf nach dem Auftritt – auf Schwarz, bevor „KAMPF!“ kommt.', 'This is how the game explains the fight after the entrance – on black, before "FIGHT!".')}</p>` : ''}
+      ${b.rule ? `<p><b>${tx(b, 'rule')}</b> ${tx(b, 'rule_sub')}</p>` : ''}</div><div class="box"><p style="margin-top:0">${tx(b, 'hint')}</p>
+      <p class="note" style="margin-bottom:0">${T('Grundregel aller Bosse: gepanzert nehmen sie kaum Schaden. Wer die Mechanik schafft, bricht den Boss – dann gibt es für ein paar Sekunden dreifachen Schaden.', 'Rule for every boss: while armoured they barely take damage. Solving the mechanic breaks the boss – then you deal triple damage for a few seconds.')}</p></div></div>`;
+    // Phasen
+    h += `<h3>${T('Phasen', 'Phases')}</h3><div class="dphases">${(b.phases || []).map(p => `<div class="dph"><div class="dph-n">${esc(p.roman)}</div><div><b>${p.title ? tx(p, 'title') : 'Phase ' + esc(p.roman)}</b>${p.chat_title ? ` <span class="dim">(${T('im Chat', 'in chat')}: ${tx(p, 'chat_title')})</span>` : ''}<div class="note">${p.n === 1 ? T('Start', 'Start') + (p.sub ? ' – ' + tx(p, 'sub') : '') : tx(p, 'sub')}</div></div></div>`).join('')}</div>
+      <p class="note">${b.master ? T('Phasenwechsel bei 66 %, 33 % und 15 % Leben (Phase IV = Meister-Finale).', 'Phase changes at 66 %, 33 % and 15 % health (phase IV = master finale).') : T('Phasenwechsel bei 66 % und 33 % Leben.', 'Phase changes at 66 % and 33 % health.')} ${T('Bei jedem Wechsel verwandelt sich der Boss in einem kurzen Film – währenddessen ist niemand verwundbar.', 'At every change the boss transforms in a short film – nobody can be hurt meanwhile.')}</p>`;
+    // Tipps
+    h += `<h2>${T('Tipps', 'Tips')}</h2><div class="two"><div class="box"><div class="stype">👤 ${T('Allein', 'Solo')}</div>${ul(arr(b, 'tips_solo'))}</div><div class="box"><div class="stype">👥 ${T('In der Gruppe', 'In a party')}</div>${ul(arr(b, 'tips_group'))}</div></div>`;
+    // Empfehlung
+    const sets = {}; Object.values(P.items || {}).filter(x => x.set && (x.stage === b.stage || x.stage === b.stage - 1)).forEach(x => (sets[x.set] = sets[x.set] || []).push(x));
+    const setRows = Object.values(sets).map(ps => ps.find(p => /_chest$/.test(p.id)) || ps[0]).sort((a, c) => (c.stage || 0) - (a.stage || 0)).slice(0, 8);
+    h += `<h2>${T('Empfohlen', 'Recommended')}</h2>` + box(kv([[T('Voraussetzung', 'Requirement'), tx(b, 'requires')], [T('Ausrüstung', 'Gear'), T('Stufe ', 'Tier ') + esc(b.stage_roman || roman(b.stage))], ['Mob-Level', b.mob_level],
+      [T('Bosskampf allein', 'Boss fight solo'), '~' + minSec(b.target_fight_seconds_solo)], [T('Zielzeit Lauf', 'Run target time'), num(b.target_minutes_party4) + ' min (4) / ' + num(b.target_minutes_solo) + ' min (1)'],
+      [T('Torwächter', 'Gatekeeper'), tx(b, 'gatekeeper')]]) + (setRows.length ? `<div class="note" style="margin-top:8px">${T('Passende Rüstungs-Sets (Stufe ', 'Matching armour sets (tier ')}${esc(roman(b.stage - 1))}–${esc(roman(b.stage))}):</div><div class="kv" style="margin-top:4px">${setRows.map(x => inlineRef(x.id)).join(' ')}</div>` : '')
+      + `<p class="note" style="margin-bottom:0">${T('Mit Sternen (Essenz, /upgrades) und Teilen aus der Etage davor geht es deutlich leichter.', 'Stars (essence, /upgrades) and pieces from the floor before make it a lot easier.')}</p>`);
+    if (d.scaling) h += `<h3>${T('Mehr Spieler', 'More players')}</h3>` + scalingTable(d.scaling);
+    // Beute
+    h += `<h2>${T('Beute', 'Loot')}</h2><div class="box"><div class="kv">`;
+    if (loot.trophy) h += `<span>${T('Trophäe (nur hier)', 'Trophy (only here)')}: ${inlineRef(loot.trophy)}</span>`;
+    if (loot.shard) h += `<span>${T('Meister-Splitter', 'Master shard')}: ${inlineRef(loot.shard)}</span>`;
+    if ((loot.jackpot || []).length) h += `<span>Jackpot: ${loot.jackpot.map(inlineRef).join(' ')}</span>`;
+    h += `</div>`;
+    const cl = arr(loot, 'clear');
+    if (cl.length) h += `<div class="stype" style="margin-top:10px">${T('Beim Sieg für jeden (dazu, ohne Truhe)', 'On a win for everyone (extra, no chest)')}</div>${ul(cl)}`;
+    const src = (P.sources || []).find(s => s.id === loot.chest_source) || (P.sources || []).find(s => s.id === (b.master ? 'dungeon_master_1_chest' : ''));
+    if (src) h += `<p class="note" style="margin-bottom:0"><a href="#/src/${src._i}">${T('Alle Drops der Beute-Truhe mit Chancen', 'All loot chest drops with chances')} ›</a>${b.master ? ' ' + T('(Werte steigen mit jeder Meister-Stufe)', '(values grow with every master tier)') : ''}</p>`;
+    h += `</div>`;
+    // Tod
+    const dd = b.death || {};
+    if (dd.film) h += `<h2>${T('Das Ende', 'The end')}</h2><div class="box dstory"><div class="stype">🎬 ${T('Tod-Film', 'Death film')}</div><b class="dfilm">„${tx(dd, 'film')}“</b><p>${tx(dd, 'desc')}</p>
+      ${b.last_words ? `<p class="dquote">„${tx(b, 'last_words')}“</p>` : ''}<div class="dcardline">${esc(N(b).split(',')[0].toUpperCase())} ${T('BEZWUNGEN', 'DEFEATED')} – ${tx(dd, 'card')}</div></div>`;
+    h += `<div class="dnav">${prev ? `<a class="chip" href="#/dungeon/${prev.id}">‹ ${esc(prev.code)} ${tx(prev)}</a>` : '<span></span>'}${next ? `<a class="chip" href="#/dungeon/${next.id}">${esc(next.code)} ${tx(next)} ›</a>` : ''}</div>`;
+    return h;
+  };
+  document.addEventListener('click', e => { const j = e.target.closest && e.target.closest('[data-jump]'); if (!j) return; e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
   // ------------------------------------------------------------------ Haustiere
   SYS.pets = d => {
